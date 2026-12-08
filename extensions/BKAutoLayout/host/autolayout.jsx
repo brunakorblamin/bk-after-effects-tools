@@ -662,6 +662,7 @@
         if (err) alert("Done, but an expression reported:\n" + err);
     }
 
+    var PANEL_ANIM = null, CG_SEQ = 0;   // answers from the panel's animation dialog, in the order groups are made
     var LAST_BG = null, ANIM_ALL = null, BATCH_LEFT = 0, BATCH_CANCEL = false;   // batch: one animation answer for every group
     function createGroup(comp, layers, S, t) {
         var bg = S.bgMode === 0 ? pickBackground(layers, t) : null;
@@ -679,7 +680,14 @@
         var bgKeys = bg ? capturePos(bg, t) : null;
         var animChoice = null; // { src: keys } -> move to group
         if (anims.length) {
-            if (ANIM_ALL) animChoice = ANIM_ALL.move ? { move: true, src: anims[0].keys } : { move: false };
+            var seq = CG_SEQ++, pa = PANEL_ANIM, pick = null;
+            if (pa && pa.answers && pa.answers[seq]) pick = pa.answers[seq];
+            else if (pa && pa.all) pick = pa.all;
+            if (pick) {
+                var srcA = anims[0];
+                for (var ai = 0; ai < anims.length; ai++) if (pick.src && anims[ai].L.name === pick.src) srcA = anims[ai];
+                animChoice = pick.move ? { move: true, src: srcA.keys } : { move: false };
+            } else if (ANIM_ALL) animChoice = ANIM_ALL.move ? { move: true, src: anims[0].keys } : { move: false };
             else {
                 var ans = askAnimation(anims, bgKeys, BATCH_LEFT);
                 if (ans === null) { BATCH_CANCEL = true; return ""; } // cancelled
@@ -1287,6 +1295,43 @@
         app.endUndoGroup();
     }
 
+
+    // ---------------------------------------------------------------- plan (read-only): which new groups have animation?
+    function keyCount(L) {
+        var p = L.transform.position;
+        try { if (p.dimensionsSeparated) return Math.max(L.transform.xPosition.numKeys, L.transform.yPosition.numKeys); } catch (e) { }
+        return p.numKeys;
+    }
+    function planGroup(layers, S, t) {
+        var bg = S.bgMode === 0 ? pickBackground(layers, t) : null, out = [], i;
+        for (i = 0; i < layers.length; i++) {
+            if (layers[i] === bg) continue;
+            var n = keyCount(layers[i]);
+            if (n >= 2) out.push({ name: layers[i].name, keys: n });
+        }
+        if (!out.length) return null;
+        var bgN = bg ? keyCount(bg) : 0;
+        return { label: bg ? bg.name : layers[0].name, layers: out, bgKeys: bgN >= 2, bgName: bg ? bg.name : "" };
+    }
+    function planFor(action, S) {
+        var comp = activeComp(); if (!comp) return [];
+        var sel = comp.selectedLayers, t = comp.time, loose = [], i, out = [];
+        for (i = 0; i < sel.length; i++) if (!groupOf(sel[i])) loose.push(sel[i]);
+        if (!loose.length) return out;
+        var cl;
+        if (action === "make") {
+            if (uniqueGroups(sel).length) return out;               // adding to a group / repairing: no question
+            cl = loose.length > 1 ? clusters(loose, t) : [loose];
+            if (cl.length === 1) { var one = planGroup(loose, S, t); return one ? [one] : out; }
+        } else cl = clusters(loose, t);
+        for (i = 0; i < cl.length; i++) {
+            if (cl[i].length < 2) continue;
+            var g = planGroup(cl[i], S, t);
+            if (g) out.push(g);
+        }
+        return out;
+    }
+
     // ======================================================================== panel API
     // Called by the BK Auto Layout HTML panel through evalScript. Messages that the actions
     // would show with alert() are collected and returned to the panel (shown as a toast).
@@ -1311,15 +1356,23 @@
         addButton: addButton, release: release
     };
 
+    $.global.BKAL_plan = function (action, json) {
+        try {
+            var S = eval("(" + json + ")");
+            return str({ ok: true, groups: planFor(action, S) });
+        } catch (e) { return str({ ok: false, groups: [], error: e.toString() }); }
+    };
     $.global.BKAL_run = function (action, json) {
         MSG = []; PRESET = null;
         try {
             var S = eval("(" + json + ")");
             if (!ACTIONS[action]) throw new Error("Unknown action: " + action);
+            PANEL_ANIM = S.anim || null; CG_SEQ = 0;
             ACTIONS[action](S);
         } catch (e) {
             MSG.push("Auto Layout error: " + e.toString() + (e.line ? " (line " + e.line + ")" : ""));
         }
+        PANEL_ANIM = null;
         return str({ ok: true, messages: MSG, preset: PRESET });
     };
 

@@ -37,6 +37,11 @@
     }
     function arg(v) { return JSON.stringify(typeof v === 'string' ? v : JSON.stringify(v)); }
     function mock(code) { // browser preview, outside After Effects
+        window.__calls = (window.__calls || []).concat([code]);
+        if (code.indexOf('BKAL_plan') === 0) return JSON.stringify({ ok: true, groups: [
+            { label: 'Wishlist BG', layers: [{ name: 'Next-gen visualization', keys: 3 }], bgKeys: true, bgName: 'Wishlist BG' },
+            { label: 'Profile BG', layers: [{ name: 'Profile', keys: 4 }, { name: 'Icon', keys: 2 }], bgKeys: false, bgName: '' },
+            { label: 'Settings BG', layers: [{ name: 'Settings', keys: 2 }], bgKeys: false, bgName: '' }] });
         if (code.indexOf('BKAL_info') === 0) return JSON.stringify({ ok: true, comp: 'Chapter 04 - 01', layers: 3, loose: 3, groups: [] });
         return JSON.stringify({ ok: true, messages: ['Preview mode: open the panel inside After Effects to use it.'] });
     }
@@ -174,12 +179,78 @@
             margin: S.margin, direction: S.direction
         };
     }
+    // ------------------------------------------------------------------ animation dialog (replaces the native window)
+    // groups: [{label, layers:[{name, keys}], bgKeys, bgName}]  ->  resolves {answers:[...], all:{...}} or null (Cancel all)
+    function askAnimation(groups) {
+        return new Promise(function (resolve) {
+            var wrap = $('animDlg'), i = 0, answers = [], choice = 'move', all = true;
+            function paint() {
+                var g = groups[i], left = groups.length - 1 - i;
+                $('dlgSub').textContent = (groups.length > 1 ? 'Group ' + (i + 1) + ' of ' + groups.length + ' \u00b7 ' : '') + g.label;
+                var chips = $('dlgChips'); chips.innerHTML = '';
+                g.layers.forEach(function (L) {
+                    var c = document.createElement('span'); c.className = 'dlg-chip';
+                    var d = document.createElement('i'), n = document.createElement('span'), k = document.createElement('em');
+                    n.textContent = L.name; k.textContent = L.keys + ' keys';
+                    c.appendChild(d); c.appendChild(n); c.appendChild(k); chips.appendChild(c);
+                });
+                $('dlgBgNote').hidden = !g.bgKeys;
+                var sel = $('dlgSrc'); sel.innerHTML = '';
+                if (g.bgKeys) { var o = document.createElement('option'); o.textContent = 'Background (' + g.bgName + ')'; o.value = ''; sel.appendChild(o); sel.disabled = true; }
+                else { g.layers.forEach(function (L) { var o = document.createElement('option'); o.textContent = L.name; o.value = L.name; sel.appendChild(o); }); sel.disabled = g.layers.length < 2; }
+                $('optMove').classList.toggle('on', choice === 'move');
+                $('optKeep').classList.toggle('on', choice === 'keep');
+                $('dlgAll').hidden = left < 1;
+                $('dlgAll').classList.toggle('on', all);
+                $('dlgAllTxt').textContent = 'Apply to the other ' + left + ' group' + (left === 1 ? '' : 's');
+                $('dlgOk').textContent = (left > 0 && !all) ? 'Next' : 'Continue';
+            }
+            function close(v) {
+                wrap.hidden = true;
+                $('optMove').onclick = $('optKeep').onclick = $('dlgAll').onclick = $('dlgOk').onclick = $('dlgCancel').onclick = null;
+                document.removeEventListener('keydown', onKey, true);
+                resolve(v);
+            }
+            function onKey(e) { if (e.key === 'Escape') { e.preventDefault(); close(null); } else if (e.key === 'Enter' && e.target.tagName !== 'SELECT') { e.preventDefault(); $('dlgOk').click(); } }
+            $('optMove').onclick = function (e) { if (e.target.closest('select')) return; choice = 'move'; paint(); };
+            $('optKeep').onclick = function () { choice = 'keep'; paint(); };
+            $('dlgAll').onclick = function () { all = !all; paint(); };
+            $('dlgCancel').onclick = function () { close(null); };
+            $('dlgOk').onclick = function () {
+                var a = { move: choice === 'move', src: $('dlgSrc').value || '' };
+                answers[i] = a;
+                if (i < groups.length - 1 && !all) { i++; paint(); return; }
+                close({ answers: answers, all: (i < groups.length - 1) ? { move: a.move } : null });
+            };
+            document.addEventListener('keydown', onKey, true);
+            hideTipSafe();
+            paint();
+            wrap.hidden = false;
+            $('dlgOk').focus();
+        });
+    }
+    function hideTipSafe() { try { var t = document.getElementById('toast'); if (t) t.classList.remove('show'); } catch (e) { } }
+
     function run(action) {
         if (busy) return;
+        var S = settings();
+        var plan = (action === 'make' || action === 'nest')
+            ? jsxJSON('BKAL_plan(' + arg(action) + ',' + arg(S) + ')').then(function (p) {
+                if (!p || !p.ok || !p.groups || !p.groups.length) return {};
+                return askAnimation(p.groups).then(function (a) { return a ? { anim: a } : null; });
+            })
+            : Promise.resolve({});
+        plan.then(function (extra) {
+            if (extra === null) return;             // Cancel all
+            if (extra.anim) S.anim = extra.anim;
+            go(action, S);
+        });
+    }
+    function go(action, S) {
         setBusy(true);
         // one frame for the purple state to paint before AE gets busy
         setTimeout(function () {
-            jsxJSON('BKAL_run(' + arg(action) + ',' + arg(settings()) + ')').then(function (r) {
+            jsxJSON('BKAL_run(' + arg(action) + ',' + arg(S) + ')').then(function (r) {
                 if (r && r.preset) showPreset(r.preset);
                 var msgs = (r && r.messages) || [];
                 if (msgs.length) toast(msgs.join('\n\n'), false);

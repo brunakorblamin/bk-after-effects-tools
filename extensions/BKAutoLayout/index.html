@@ -153,6 +153,42 @@
   <span>&copy; 2026 Bruna Korb Lamin</span>
 </footer>
 
+
+<div id="animDlg" class="dlg-wrap" hidden>
+  <section class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+    <header class="dlg-head">
+      <svg class="dlg-logo" viewBox="0 0 98 107" fill="none" aria-hidden="true"><path d="M59.3918 62.8862L4.3705 34.3629"/><path d="M41.991 53.5647L37.8988 105.747"/><path d="M28.2217 5.2627C34.6545 14.9246 56.8661 30.8233 94.2505 17.1222"/><path d="M27.6906 6.44629L79.7131 100.193"/></svg>
+      <div class="dlg-titles"><h2 id="dlgTitle">Existing animation</h2><span id="dlgSub"></span></div>
+      <span class="dlg-tag">POSITION</span>
+    </header>
+    <div class="dlg-body">
+      <p class="dlg-q">These layers already move. How should the group handle it?</p>
+      <div id="dlgChips" class="dlg-chips"></div>
+      <p id="dlgBgNote" class="dlg-note" hidden>The background is animated too.</p>
+    </div>
+    <div class="dlg-opts">
+      <button id="optMove" class="dlg-opt on" type="button">
+        <span class="dlg-row"><span class="dlg-radio" aria-hidden="true"></span>
+          <span class="dlg-txt"><b>Move it to the group</b><span>The whole pill moves together. Layers with the same motion hand their keys to the group; different motion stays on top.</span></span></span>
+        <span id="dlgSrcRow" class="dlg-src"><span class="unit">Animation of</span>
+          <span class="select-wrap dlg-select"><select id="dlgSrc" class="field"></select></span></span>
+      </button>
+      <button id="optKeep" class="dlg-opt" type="button">
+        <span class="dlg-row"><span class="dlg-radio" aria-hidden="true"></span>
+          <span class="dlg-txt"><b>Keep it on each layer</b><span>Plays as an offset inside the layout.</span></span></span>
+      </button>
+    </div>
+    <button id="dlgAll" class="dlg-all on" type="button" hidden>
+      <span class="dlg-check" aria-hidden="true"></span>
+      <span class="dlg-txt"><span id="dlgAllTxt">Apply to the other groups</span><span>Don&rsquo;t ask again for this batch</span></span>
+    </button>
+    <footer class="dlg-foot">
+      <button id="dlgCancel" class="btn dlg-cancel" type="button">Cancel all</button>
+      <button id="dlgOk" class="btn dlg-ok" type="button">Continue</button>
+    </footer>
+  </section>
+</div>
+
 <div id="toast" class="toast"></div>
 
 <script src="js/lib/lottie_svg.min.js"></script>
