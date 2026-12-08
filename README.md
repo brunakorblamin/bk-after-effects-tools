@@ -73,7 +73,7 @@ Figma-style auto layout for text, icons and shapes.
 - Layout (horizontal / vertical), 9-point alignment, padding, gap and corner radius. Select a group and the panel shows its values: change them and the group updates live, no Effect Controls needed.
 - In a master group, **Gap between pills** and **Row gap** set the spacing between the pills; select a pill and click **Edit master spacing** to jump to it.
 - Use your own shape as the box and keep its design, stable text height, lock the layout at a frame, snap to layout. **Save as default** makes the selected group's spacing the starting point for new groups.
-- **Nest groups in a master:** put several pills into one wrapping layout. To add to an existing master, select the master plus the new pills or layers and click Make group (it shows "Add to master") or Nest groups. To turn one item of a master into its own group, select that item plus the new layers and click Make group: the new group takes the item's place in the master.
+- **Nest groups in a master:** put several pills into one wrapping layout. To add to an existing master, select the master plus the new pills or layers and click Make group (it shows "Add to master") or Nest groups. To turn one item of a master (or of any group with an invisible box) into its own group, select that item plus the new layers and click Make group: a layer placed on top of the item goes inside it, a layer next to it forms a new group with it, in the item's place.
 - **Row of groups:** chain groups side by side, or duplicate a button and chain it.
 - **Release:** bake the layout into plain values.
 

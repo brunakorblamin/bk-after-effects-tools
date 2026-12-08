@@ -1106,7 +1106,19 @@
     // pill's text pushes only the pills after it in its row.
     // ---------------------------------------------------------------- a plain item of a master can become a group in its slot
     function isMasterBg(g) { return !!g && Math.round(fxVal(g, "AL Layout") || 1) === 3; }
-    function masterItemOf(L) { var g = groupOf(L); return (g && g !== L && isMasterBg(g)) ? g : null; }
+    // a pure layout container: a master, or a group whose Auto Layout box is invisible (no visible design of its own)
+    function isContainer(g) {
+        if (!g) return false;
+        if (isMasterBg(g)) return true;
+        try {
+            var box = g.property("ADBE Root Vectors Group").property("AL Box");
+            if (!box) return false;
+            var fill = findByMatch(box.property("ADBE Vectors Group"), "ADBE Vector Graphic - Fill");
+            return !fill;   // findByMatch skips disabled fills: no enabled fill = invisible box
+        } catch (e) { return false; }
+    }
+    // an item of a container (not a pill's text) can become a group in its slot
+    function masterItemOf(L) { var g = groupOf(L); return (g && g !== L && isContainer(g)) ? g : null; }
     var SLOTS = [];   // [{L, m, order:[layers], rows:[bool]}] remembered before grouping
     function rememberSlots(comp, layers) {
         SLOTS = [];
@@ -1278,11 +1290,17 @@
         for (i = 0; i < breaks.length; i++) { ensureFx(breaks[i], "ADBE Checkbox Control", "AL Break"); setFx(breaks[i], "AL Break", 1); }
         var err = writeExpressions(comp, m);
 
-        // keep every pill exactly where it was
+        // keep every pill exactly where it was, if they were lined up; a scattered selection snaps into clean rows
+        var nud = [], worst = 0;
         for (i = 0; i < ordered.length; i++) {
             var b1 = compBounds(ordered[i], t);
             var d = [before[i][0] - (b1.l + b1.r) / 2, before[i][1] - (b1.t + b1.b) / 2];
-            if (Math.abs(d[0]) > 0.05 || Math.abs(d[1]) > 0.05) setFx(ordered[i], "AL Nudge", d);
+            nud.push(d); worst = Math.max(worst, Math.abs(d[0]), Math.abs(d[1]));
+        }
+        if (worst > 6) {                                     // scattered: the panel's Gap, no offsets
+            setFx(m, "AL Gap", S.gap); setFx(m, "AL Row Gap", S.gap);
+        } else {
+            for (i = 0; i < ordered.length; i++) if (Math.abs(nud[i][0]) > 0.05 || Math.abs(nud[i][1]) > 0.05) setFx(ordered[i], "AL Nudge", nud[i]);
         }
         for (i = 1; i <= comp.numLayers; i++) comp.layer(i).selected = false;
         m.selected = true;
