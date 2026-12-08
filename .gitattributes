@@ -1,0 +1,10 @@
+# Windows batch files must keep CRLF, shell scripts must keep LF
+*.bat     text eol=crlf
+*.command text eol=lf
+*.sh      text eol=lf
+*.jsx     text eol=lf
+*.js      text eol=lf
+*.css     text eol=lf
+*.html    text eol=lf
+*.xml     text eol=lf
+*.png     binary

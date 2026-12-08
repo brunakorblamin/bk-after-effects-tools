@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BK Auto Layout</title>
+<link rel="stylesheet" href="css/bk-ui.css">
+<link rel="stylesheet" href="css/panel.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="bkTintAccent" color-interpolation-filters="sRGB"><feFlood flood-color="#4C9DFF"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+  <filter id="bkTintBusy" color-interpolation-filters="sRGB"><feFlood flood-color="#7C2EA6"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+</svg>
+
+<section class="sec lockable" data-sec="group">
+  <header class="sec-head"><span>Group</span><i class="chev"></i></header>
+  <div class="sec-body">
+    <div class="rail">
+
+      <div class="node">
+        <span class="mark circle on"></span>
+        <div class="node-body">
+          <label class="lbl">Layout</label>
+          <div class="seg" data-key="layout">
+            <button data-v="1">Horizontal</button>
+            <button data-v="2">Vertical</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="node">
+        <span class="mark circle on"></span>
+        <div class="node-body">
+          <label class="lbl">Align <em id="alignTxt">Left &middot; Center</em></label>
+          <div class="align-row">
+            <div id="alignGrid" class="align-grid" title="Where the content sits. With Hug, also the side that stays put when the content grows.">
+              <button data-h="1" data-v="1"></button><button data-h="2" data-v="1"></button><button data-h="3" data-v="1"></button>
+              <button data-h="1" data-v="2"></button><button data-h="2" data-v="2"></button><button data-h="3" data-v="2"></button>
+              <button data-h="1" data-v="3"></button><button data-h="2" data-v="3"></button><button data-h="3" data-v="3"></button>
+            </div>
+            <p class="unit align-hint">With Hug, this side stays put when text grows.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="node">
+        <span class="mark circle on"></span>
+        <div class="node-body">
+          <label class="lbl">Spacing</label>
+          <div class="pair">
+            <div class="cell"><span class="unit">Padding H</span><input id="padH" class="field num" type="number" step="1"></div>
+            <div class="cell"><span class="unit">Padding V</span><input id="padV" class="field num" type="number" step="1"></div>
+            <div class="cell"><span class="unit">Gap</span><input id="gap" class="field num" type="number" step="1"></div>
+            <div class="cell"><span class="unit">Radius</span><input id="radius" class="field num" type="number" step="1" title="999 = pill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="node">
+        <span class="mark sq on"></span>
+        <div class="node-body">
+          <label class="lbl">Background</label>
+          <div class="seg" data-key="bgMode">
+            <button data-v="0" title="A selected shape that surrounds the others becomes the box">Auto-detect</button>
+            <button data-v="1" title="Every selected layer is an item; a new box is made">Always new</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="node toggle" data-key="usePreset" title="When your own shape is the background, keep its design: padding, gap and radius are measured from what is already there.">
+        <span class="mark sq"></span>
+        <div class="node-body"><span class="lbl">Use background shape as preset <em>keeps your design</em></span></div>
+      </div>
+      <div class="node toggle" data-key="visible">
+        <span class="mark sq"></span>
+        <div class="node-body"><span class="lbl">Visible box <em>new boxes</em></span></div>
+      </div>
+      <div class="node toggle" data-key="stable" title="Centres text on its cap height, so letters like p, g, f never move the layout.">
+        <span class="mark sq"></span>
+        <div class="node-body"><span class="lbl">Stable text height <em>single line</em></span></div>
+      </div>
+    </div>
+
+    <div class="btn-grid actions">
+      <button class="btn" data-action="apply" title="Push the values above to the selected groups">Apply settings</button>
+      <button class="btn" data-action="lock" title="Measure the items on this frame only, so item animation never moves the gaps. Park the playhead where everything is at rest.">Lock at this frame</button>
+      <button class="btn" data-action="snap" title="Clear the AL Nudge offsets so items follow the clean auto layout spacing">Snap to layout</button>
+      <button class="btn" data-action="remove" title="Take the selected items out of their group (they stay where they are)">Remove from group</button>
+    </div>
+  </div>
+</section>
+
+<div class="make-block">
+<button id="makeBtn" class="hero" title="Loose layers: make a new group.&#10;A group + loose layers: add them to it.&#10;Only groups: repair / update them (keeps their settings).">
+  <svg class="hero-logo" viewBox="0 0 98 107" fill="none" aria-hidden="true">
+    <path d="M59.3918 62.8862L4.3705 34.3629"/>
+    <path d="M41.991 53.5647L37.8988 105.747"/>
+    <path d="M28.2217 5.2627C34.6545 14.9246 56.8661 30.8233 94.2505 17.1222"/>
+    <path d="M27.6906 6.44629L79.7131 100.193"/>
+  </svg>
+  <div id="logoAnim" class="hero-anim" aria-hidden="true"></div>
+  <span class="hero-label"><span id="heroTitle" class="hero-title">Make group</span><span id="heroSub" class="hero-sub">Select layers to group</span></span>
+</button>
+<button id="nestBtn" class="dash-btn lockable" title="Select 2+ pills (shapes + texts) or groups. They go inside one master group in Rows layout, keeping the rows, gap and row spacing they have now.">
+  <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="7.5" height="5" rx="2.5"/><rect x="13" y="5" width="7.5" height="5" rx="2.5"/><rect x="3.5" y="14" width="10" height="5" rx="2.5"/></svg>
+  <span>Nest groups in a master</span>
+</button>
+</div>
+
+<section class="sec lockable collapsed" data-sec="row">
+  <header class="sec-head"><span>Row of groups</span><i class="chev"></i></header>
+  <div class="sec-body">
+    <div class="rail">
+      <div class="node">
+        <span class="mark circle on"></span>
+        <div class="node-body">
+          <label class="lbl">Margin</label>
+          <div class="row"><input id="margin" class="field num" type="number" step="1"><span class="unit">px between groups</span></div>
+        </div>
+      </div>
+      <div class="node">
+        <span class="mark circle on"></span>
+        <div class="node-body">
+          <label class="lbl">Direction</label>
+          <div class="seg" data-key="direction">
+            <button data-v="1">Horizontal</button>
+            <button data-v="2">Vertical</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="btn-grid actions">
+      <button class="btn" data-action="chain" title="Chain the selected groups in their on-screen order">Chain selected</button>
+      <button class="btn" data-action="unchain">Unchain</button>
+      <button class="btn span2" data-action="addButton" title="Duplicate the selected group and chain the copy right after it">Add button &rarr;</button>
+    </div>
+  </div>
+</section>
+
+<section class="sec lockable collapsed" data-sec="more">
+  <header class="sec-head"><span>More</span><i class="chev"></i></header>
+  <div class="sec-body">
+    <p class="unit more-txt">Release bakes the current layout into plain values and removes the expressions and AL effects from the selected groups. Nested pills keep their own layout.</p>
+    <button class="btn wide danger" data-action="release">Release (bake &amp; remove)</button>
+    <button id="resetBtn" class="btn wide">Reset panel settings</button>
+  </div>
+</section>
+
+<footer class="foot">
+  <span>BK Auto Layout &middot; 2.0.0</span>
+  <span>&copy; 2026 Bruna Korb Lamin</span>
+</footer>
+
+<div id="toast" class="toast"></div>
+
+<script src="js/lib/lottie_svg.min.js"></script>
+<script src="js/logo-anim.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

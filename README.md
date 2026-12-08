@@ -1,0 +1,75 @@
+# BK After Effects Tools
+
+Free panels for Adobe After Effects by **Bruna Korb Lamin**: a motion toolkit and Figma-style auto layout.
+They share one dark, compact design, scale with the panel width, and every button explains itself on hover.
+
+| BK Motion Tools | BK Auto Layout |
+|:-:|:-:|
+| ![BK Motion Tools](docs/bk-motion-tools.png) | ![BK Auto Layout](docs/bk-auto-layout.png) |
+
+## Requirements
+
+- After Effects 2020 or newer (tested on After Effects 2026)
+- macOS or Windows. After Effects has no Linux version, so there is no Linux installer.
+
+## Install
+
+1. **Download** this repository: green **Code** button → **Download ZIP**, then unzip it.
+2. **Quit After Effects.**
+3. Run the installer for your system:
+   - **macOS:** double-click `install_mac.command`.
+     If macOS says it can't be opened, right-click it → **Open** → **Open**.
+     Or open Terminal, type `bash `, drag the file into the window and press Enter.
+   - **Windows:** double-click `install_windows.bat`.
+     If SmartScreen appears, click **More info** → **Run anyway**.
+4. Open After Effects → **Window → Extensions** → pick a tool.
+
+To install just one tool, pass its folder name:
+`bash install_mac.command BKMotionTools` or `install_windows.bat BKAutoLayout`.
+
+The installer copies the panels to your user extensions folder and turns on Adobe's setting for unsigned extensions (`PlayerDebugMode`), which every free, unsigned CEP panel needs.
+
+| | Extensions folder |
+|---|---|
+| macOS | `~/Library/Application Support/Adobe/CEP/extensions` |
+| Windows | `%APPDATA%\Adobe\CEP\extensions` |
+
+**Uninstall:** run `uninstall_mac.command` or `uninstall_windows.bat`.
+
+**Manual install:** copy the folders inside `extensions/` into the folder above, then set `PlayerDebugMode` to `1` for `CSXS.9` to `CSXS.13`
+(macOS: `defaults write com.adobe.CSXS.12 PlayerDebugMode 1`; Windows: registry `HKEY_CURRENT_USER\Software\Adobe\CSXS.12`).
+
+## BK Motion Tools
+
+A motion toolkit in one panel. Hover any button to see what it does and which modifier keys (Shift / Alt / Cmd) change it.
+
+- **Ease:** In / Out / Both sliders that update the selected keyframes live, plus Ease, Hold and Auto bezier.
+- **Keyframes:** copy and paste keys, or paste only the ease or only the values.
+- **Anchor & Offset:** 9-point anchor grid, null at center, nulls on path points, and sequencing layers or keys by Amount / Step.
+- **Tools:** Fill, Wiggle, Bounce, Clone keys, Fix keys time, Explode / Merge shapes, Arrange in grid, Center in parent, Duplicate precomp, Delete hidden layers, Precompose each, Cropped precomp, Loop, Vector / Text to shapes, Export GIF, Randomize keys, Stroke, Smooth.
+- **My tools:** turn your own `.jsx` / `.jsxbin` scripts or `.ffx` presets into buttons.
+
+GIF export needs ffmpeg (the GIF settings window can install it) and
+*Settings → Scripting & Expressions → Allow Scripts to Write Files and Access Network*.
+
+## BK Auto Layout
+
+Figma-style auto layout for text, icons and shapes.
+
+- **Make group:** select layers to wrap them in a box that resizes with its content. Select a group plus loose layers to add them to it.
+- Layout (horizontal / vertical), 9-point alignment, padding, gap and corner radius.
+- Use your own shape as the box and keep its design, stable text height, lock the layout at a frame, snap to layout.
+- **Nest groups in a master:** put several pills into one wrapping layout.
+- **Row of groups:** chain groups side by side, or duplicate a button and chain it.
+- **Release:** bake the layout into plain values.
+
+## Troubleshooting
+
+- **The panel isn't in Window → Extensions:** quit and reopen After Effects after installing. Check that the folder is in the extensions folder above and named exactly as in `extensions/`.
+- **The panel is blank:** run the installer again; it turns on the unsigned-extensions setting.
+- **A button does nothing:** look for a message at the bottom of the panel. Most tools need a composition open and layers or keyframes selected.
+
+## Credits
+
+© 2026 Bruna Korb Lamin.
+The logo animation uses [lottie-web](https://github.com/airbnb/lottie-web) (MIT, see `extensions/*/js/lib/LOTTIE_LICENSE.md`).
