@@ -12,9 +12,20 @@ They share one dark, compact design, scale with the panel width, and every butto
 - After Effects 2020 or newer (tested on After Effects 2026)
 - macOS or Windows. After Effects has no Linux version, so there is no Linux installer.
 
+## Download
+
+Each tool is a separate download. Get the one you want from the **[Releases page](../../releases/latest)**:
+
+| Tool | Download |
+|---|---|
+| BK Motion Tools | `BKMotionTools-v2.0.0.zip` |
+| BK Auto Layout | `BKAutoLayout-v2.0.0.zip` |
+
+(Or click the green **Code** button → **Download ZIP** to get everything at once.)
+
 ## Install
 
-1. **Download** this repository: green **Code** button → **Download ZIP**, then unzip it.
+1. **Unzip** the download.
 2. **Quit After Effects.**
 3. Run the installer for your system:
    - **macOS:** double-click `install_mac.command`.
@@ -22,9 +33,9 @@ They share one dark, compact design, scale with the panel width, and every butto
      Or open Terminal, type `bash `, drag the file into the window and press Enter.
    - **Windows:** double-click `install_windows.bat`.
      If SmartScreen appears, click **More info** → **Run anyway**.
-4. Open After Effects → **Window → Extensions** → pick a tool.
+4. Open After Effects → **Window → Extensions** → pick the tool.
 
-To install just one tool, pass its folder name:
+From the full download, you can install just one tool by naming it:
 `bash install_mac.command BKMotionTools` or `install_windows.bat BKAutoLayout`.
 
 The installer copies the panels to your user extensions folder and turns on Adobe's setting for unsigned extensions (`PlayerDebugMode`), which every free, unsigned CEP panel needs.
@@ -69,7 +80,12 @@ Figma-style auto layout for text, icons and shapes.
 - **The panel is blank:** run the installer again; it turns on the unsigned-extensions setting.
 - **A button does nothing:** look for a message at the bottom of the panel. Most tools need a composition open and layers or keyframes selected.
 
+## Change it, share it
+
+These are the tools I use every day, shared with the community. They're MIT licensed: use them, change them, make your own versions, in personal or commercial work. Just keep the license file with the code.
+Each panel is plain HTML/CSS/JavaScript (`index.html`, `css/`, `js/`) plus an ExtendScript file with the After Effects logic (`host/*.jsx`). Bug reports and ideas are welcome in **Issues**.
+
 ## Credits
 
-© 2026 Bruna Korb Lamin.
+© 2026 Bruna Korb Lamin. [MIT License](LICENSE).
 The logo animation uses [lottie-web](https://github.com/airbnb/lottie-web) (MIT, see `extensions/*/js/lib/LOTTIE_LICENSE.md`).
