@@ -49,7 +49,7 @@
                         values: { layout: 1, alignH: 2, alignV: 2, padH: 40.2, padV: 29.3, gap: 8, radius: 999 }, list: [{ id: 3, name: 'Key Features:' }, { id: 2, name: 'Ellipse 1' }] } });
             if (mode === 'master') return JSON.stringify({ ok: true, comp: 'Chapter 01 - 01', layers: 1, loose: 0, groups: [{ name: 'Auto Layout Master', items: 9, master: true, nested: false }],
                 edit: { id: '9:Auto Layout Master', name: 'Auto Layout Master', count: 1, master: true, nested: false, masterName: '', items: 9,
-                        values: { layout: 3, alignH: 1, alignV: 1, padH: 0, padV: 0, gap: 12, radius: 0, rowGap: 10 } } });
+                        values: { layout: 3, alignH: 1, alignV: 1, padH: 0, padV: 0, gap: 12, radius: 0, rowGap: 10 }, list: [{ id: 20, name: 'Key Features:' }, { id: 18, name: 'Contextual Ads' }, { id: 16, name: 'Proprietary data through RealAssist' }, { id: 14, name: 'Shoppable imagery' }, { id: 12, name: 'Next-gen visualization' }] } });
             return JSON.stringify({ ok: true, comp: 'Chapter 04 - 01', layers: 3, loose: 3, groups: [] });
         }
         if (code.indexOf('BKAL_moveItem') === 0) return JSON.stringify({ ok: true });
@@ -140,6 +140,7 @@
     function paintOrder() {
         var list = (EDIT && EDIT.list) || [], node = $('orderNode');
         node.hidden = list.length < 2;
+        $('orderHint').textContent = (EDIT && EDIT.master) ? 'pills, reading order' : 'first \u2192 last';
         var key = list.map(function (x) { return x.id + ':' + x.name; }).join('|');
         if (key === ORDER_KEY) return;
         ORDER_KEY = key;

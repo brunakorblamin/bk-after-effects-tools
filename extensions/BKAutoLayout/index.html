@@ -51,7 +51,7 @@
           <label class="lbl">Spacing</label>
           <div id="editTag" class="edit-tag" hidden>
             <span class="edit-dot" aria-hidden="true"></span><span class="edit-txt">Editing <b id="editName"></b> &middot; live</span>
-            <button id="editMaster" class="edit-master" type="button" hidden title="Select the master group to change the space between the pills">Edit master spacing &rarr;</button>
+            <button id="editMaster" class="edit-master" type="button" hidden title="Select the master group to change the space between the pills and their order">Edit master &rarr;</button>
           </div>
           <div class="pair">
             <div class="cell"><span class="unit">Padding H</span><input id="padH" class="field num" type="number" step="1"></div>
@@ -66,7 +66,7 @@
       <div id="orderNode" class="node" hidden>
         <span class="mark circle on"></span>
         <div class="node-body">
-          <label class="lbl">Order <em>first &rarr; last</em></label>
+          <label class="lbl">Order <em id="orderHint">first &rarr; last</em></label>
           <ol id="orderList" class="order-list"></ol>
         </div>
       </div>

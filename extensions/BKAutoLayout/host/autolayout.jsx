@@ -1427,6 +1427,18 @@
         kids.sort(function (a, b) { return ((fxVal(a, "AL Item") || 0) - (fxVal(b, "AL Item") || 0)) || (b.index - a.index); });
         return kids;
     }
+    // what to call an item in the panel: a text layer's words, a pill's text, otherwise the layer name
+    function itemLabel(comp, L) {
+        function words(T) {
+            try { var w = String(T.property("ADBE Text Properties").property("ADBE Text Document").value.text).replace(/[\r\n\u0003]+/g, " ").replace(/^\s+|\s+$/g, ""); return w; } catch (e) { return ""; }
+        }
+        if (L instanceof TextLayer) return words(L) || L.name;
+        if (isBg(L)) {
+            var kids = itemsInOrder(comp, L);
+            for (var i = 0; i < kids.length; i++) if (kids[i] instanceof TextLayer) { var w = words(kids[i]); if (w) return w; }
+        }
+        return L.name;
+    }
     $.global.BKAL_moveItem = function (json) {
         try {
             var c = activeComp(); if (!c) return str({ ok: false });
@@ -1440,8 +1452,14 @@
             app.beginUndoGroup("Auto Layout: reorder");
             try {
                 var before = canMove(g) ? boxCenter(g, c.time) : null;
+                var rowStarts = [];                                   // master: rows keep their shape
+                for (i = 0; i < kids.length; i++) rowStarts.push(!!(getFx(kids[i], "AL Break") && fxVal(kids[i], "AL Break")));
                 var tmp = kids[k]; kids[k] = kids[j]; kids[j] = tmp;
-                for (i = 0; i < kids.length; i++) setFx(kids[i], "AL Item", i + 1);
+                for (i = 0; i < kids.length; i++) {
+                    setFx(kids[i], "AL Item", i + 1);
+                    if (rowStarts[i]) { ensureFx(kids[i], "ADBE Checkbox Control", "AL Break"); setFx(kids[i], "AL Break", 1); }
+                    else if (getFx(kids[i], "AL Break")) setFx(kids[i], "AL Break", 0);
+                }
                 keepPlace(g, c.time, before);
             } finally { app.endUndoGroup(); }
             return str({ ok: true });
@@ -1479,7 +1497,7 @@
                          master: Math.round(fxVal(g0, "AL Layout") || 1) === 3, nested: isNested(g0),
                          masterName: isNested(g0) ? g0.parent.name : "", items: childrenOf(c, g0).length, list: [] };
                 var ord = itemsInOrder(c, g0);
-                for (var q = 0; q < ord.length; q++) edit.list.push({ id: ord[q].index, name: ord[q].name });
+                for (var q = 0; q < ord.length; q++) edit.list.push({ id: ord[q].index, name: itemLabel(c, ord[q]) });
             }
             return str({ ok: true, comp: c.name, layers: sel.length, loose: loose, groups: out, edit: edit });
         } catch (e) {
