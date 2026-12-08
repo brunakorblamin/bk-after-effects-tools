@@ -147,6 +147,11 @@
         var ol = $('orderList'); ol.innerHTML = '';
         list.forEach(function (it, i) {
             var li = document.createElement('li'); li.className = 'order-row';
+            var grip = document.createElement('span'); grip.className = 'order-grip'; grip.setAttribute('aria-hidden', 'true');
+            grip.innerHTML = '<svg viewBox="0 0 10 16"><circle cx="3" cy="3" r="1.3"/><circle cx="7" cy="3" r="1.3"/><circle cx="3" cy="8" r="1.3"/><circle cx="7" cy="8" r="1.3"/><circle cx="3" cy="13" r="1.3"/><circle cx="7" cy="13" r="1.3"/></svg>';
+            li.appendChild(grip);
+            li.title = 'Drag to change the order';
+            li.addEventListener('pointerdown', function (e) { startDrag(e, li, i); });
             var n = document.createElement('span'); n.className = 'order-n'; n.textContent = i + 1;
             var nm = document.createElement('span'); nm.className = 'order-name'; nm.textContent = it.name; nm.title = it.name + (it.text ? ' \u00b7 ' + it.text : '');
             if (it.text) { var sub = document.createElement('em'); sub.className = 'order-sub'; sub.textContent = it.text; nm.appendChild(sub); }
@@ -162,6 +167,53 @@
             ol.appendChild(li);
         });
     }
+    // drag & drop: the row follows the pointer, the others slide out of the way
+    var DRAG = null;
+    function startDrag(e, li, from) {
+        if (busy || !EDIT || e.button !== 0 || e.target.closest('button')) return;
+        var rows = Array.prototype.slice.call($('orderList').children);
+        if (rows.length < 2) return;
+        var r0 = rows[0].getBoundingClientRect(), r1 = rows[1].getBoundingClientRect();
+        DRAG = { li: li, rows: rows, from: from, to: from, y0: e.clientY, pitch: r1.top - r0.top, on: false, id: EDIT.list[from].id };
+        li.setPointerCapture(e.pointerId);
+        li.addEventListener('pointermove', onDrag);
+        li.addEventListener('pointerup', endDrag);
+        li.addEventListener('pointercancel', endDrag);
+    }
+    function onDrag(e) {
+        var d = DRAG; if (!d) return;
+        var dy = e.clientY - d.y0;
+        if (!d.on) { if (Math.abs(dy) < 4) return; d.on = true; d.li.classList.add('dragging'); $('orderList').classList.add('sorting'); }
+        var n = d.rows.length;
+        dy = Math.max(-d.from * d.pitch, Math.min((n - 1 - d.from) * d.pitch, dy));
+        d.li.style.transform = 'translateY(' + dy + 'px)';
+        d.to = Math.max(0, Math.min(n - 1, Math.round(d.from + dy / d.pitch)));
+        d.rows.forEach(function (row, i) {
+            if (row === d.li) return;
+            var shift = 0;
+            if (d.to > d.from && i > d.from && i <= d.to) shift = -d.pitch;
+            if (d.to < d.from && i < d.from && i >= d.to) shift = d.pitch;
+            row.style.transform = shift ? 'translateY(' + shift + 'px)' : '';
+        });
+    }
+    function endDrag(e) {
+        var d = DRAG; if (!d) return;
+        DRAG = null;
+        d.li.removeEventListener('pointermove', onDrag);
+        d.li.removeEventListener('pointerup', endDrag);
+        d.li.removeEventListener('pointercancel', endDrag);
+        try { d.li.releasePointerCapture(e.pointerId); } catch (x) { }
+        d.rows.forEach(function (row) { row.style.transform = ''; });
+        d.li.classList.remove('dragging'); $('orderList').classList.remove('sorting');
+        if (!d.on || d.to === d.from || !EDIT) return;
+        var list = EDIT.list, moved = list.splice(d.from, 1)[0];
+        list.splice(d.to, 0, moved);
+        ORDER_KEY = ''; paintOrder();                       // show the new order right away
+        jsxJSON('BKAL_moveItem(' + arg({ id: d.id, to: d.to }) + ')').then(function (r) {
+            if (r && r.messages && r.messages.length) toast(r.messages.join('\n'), false);
+            refreshInfo();
+        });
+    }
     function moveItem(id, dir) {
         if (busy || !EDIT) return;
         var list = EDIT.list, k = -1;
@@ -169,7 +221,7 @@
         var j = k + dir;
         if (k < 0 || j < 0 || j >= list.length) return;
         var t = list[k]; list[k] = list[j]; list[j] = t;      // show the new order right away
-        paintOrder();
+        ORDER_KEY = ''; paintOrder();
         jsxJSON('BKAL_moveItem(' + arg({ id: id, dir: dir }) + ')').then(function (r) {
             if (r && r.messages && r.messages.length) toast(r.messages.join('\n'), false);
             refreshInfo();

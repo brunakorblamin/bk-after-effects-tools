@@ -69,7 +69,7 @@ GIF export needs ffmpeg (the GIF settings window can install it) and
 Figma-style auto layout for text, icons and shapes.
 
 - **Make group:** select layers to wrap them in a box that resizes with its content. Layers that overlap become one group, using the shape behind them as the box; several separate pills become one group each. Select a group plus loose layers to add them to it: each new layer goes where you placed it on screen.
-- **Order:** select a group to see its items in order and move them earlier or later with the arrows. Select a master (or click **Edit master** on a pill) to reorder the pills; the rows keep their shape.
+- **Order:** select a group to see its items in order; drag them, or use the arrows, to change the order. Select a master (or click **Edit master** on a pill) to reorder the pills; the rows keep their shape.
 - Layout (horizontal / vertical), 9-point alignment, padding, gap and corner radius. Select a group and the panel shows its values: change them and the group updates live, no Effect Controls needed.
 - In a master group, **Gap between pills** and **Row gap** set the spacing between the pills; select a pill and click **Edit master spacing** to jump to it.
 - Use your own shape as the box and keep its design, stable text height, lock the layout at a frame, snap to layout. **Save as default** makes the selected group's spacing the starting point for new groups.

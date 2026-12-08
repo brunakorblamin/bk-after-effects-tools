@@ -150,3 +150,10 @@ body { padding: 0.6rem 0.6rem 1rem; }
 .order-btn svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #orderNode[hidden] { display: none; }
 .order-sub { font-style: normal; color: var(--muted); margin-left: 0.45rem; font-size: 0.88rem; }
+/* drag & drop */
+.order-row { cursor: grab; touch-action: none; position: relative; transition: transform .14s ease, background .12s; }
+.order-grip { flex: none; width: 0.7rem; height: 1.15rem; margin-left: -0.15rem; color: var(--faint); display: grid; place-items: center; }
+.order-grip svg { width: 100%; height: 100%; fill: currentColor; }
+.order-row:hover .order-grip { color: var(--muted); }
+.order-row.dragging { z-index: 2; transition: none; cursor: grabbing; background: #34393f; box-shadow: 0 0.35rem 1rem rgba(0,0,0,.45), inset 0 0 0 1px rgba(76,157,255,.55); }
+.order-list.sorting, .order-list.sorting * { cursor: grabbing !important; user-select: none; }

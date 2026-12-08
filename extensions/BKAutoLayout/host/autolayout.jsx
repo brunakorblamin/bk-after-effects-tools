@@ -1559,14 +1559,14 @@
             if (!g) return str({ ok: false });
             var kids = itemsInOrder(c, g), i, k = -1;
             for (i = 0; i < kids.length; i++) if (kids[i].index === L.index) k = i;
-            var j = k + a.dir;
-            if (k < 0 || j < 0 || j >= kids.length) return str({ ok: true });
+            var j = (a.to !== undefined && a.to !== null) ? a.to : k + a.dir;   // drag & drop: 'to' = new position
+            if (k < 0 || j < 0 || j >= kids.length || j === k) return str({ ok: true });
             app.beginUndoGroup("Auto Layout: reorder");
             try {
                 var before = canMove(g) ? boxCenter(g, c.time) : null;
                 var rowStarts = [];                                   // master: rows keep their shape
                 for (i = 0; i < kids.length; i++) rowStarts.push(!!(getFx(kids[i], "AL Break") && fxVal(kids[i], "AL Break")));
-                var tmp = kids[k]; kids[k] = kids[j]; kids[j] = tmp;
+                var moving = kids.splice(k, 1)[0]; kids.splice(j, 0, moving);
                 for (i = 0; i < kids.length; i++) {
                     setFx(kids[i], "AL Item", i + 1);
                     if (rowStarts[i]) { ensureFx(kids[i], "ADBE Checkbox Control", "AL Break"); setFx(kids[i], "AL Break", 1); }
