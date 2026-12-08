@@ -562,6 +562,32 @@
         }
     }
 
+    // layers that touch or overlap belong together (a pill = its shape + the text/icon on it)
+    function clusters(layers, t) {
+        var n = layers.length, par = [], b = [], i, j, TOL = 2;
+        for (i = 0; i < n; i++) { par.push(i); b.push(compBounds(layers[i], t)); }
+        function find(x) { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; }
+        for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) {
+            var A = b[i], B = b[j];
+            if (A.l <= B.r + TOL && B.l <= A.r + TOL && A.t <= B.b + TOL && B.t <= A.b + TOL) par[find(i)] = find(j);
+        }
+        var map = {}, out = [];
+        for (i = 0; i < n; i++) { var r = find(i); if (!map[r]) { map[r] = []; out.push(map[r]); } map[r].push(layers[i]); }
+        return out;
+    }
+    // how many visible shapes (rect / ellipse / star / path) a shape layer draws
+    function countDrawables(group) {
+        var n = 0;
+        for (var i = 1; i <= group.numProperties; i++) {
+            var p = group.property(i);
+            if (!p.enabled) continue;
+            var m = p.matchName;
+            if (m === "ADBE Vector Shape - Rect" || m === "ADBE Vector Shape - Ellipse" || m === "ADBE Vector Shape - Star" || m === "ADBE Vector Shape - Group") n++;
+            else if (m === "ADBE Vector Group") n += countDrawables(p.property("ADBE Vectors Group"));
+        }
+        return n;
+    }
+
     // The background is the shape layer that sits BEHIND the others: clearly bigger than any
     // single item and covering most of them. A name like "BG", "background", "box", "button",
     // "frame", "base" or "fundo" wins straight away (as long as it's under the items).
@@ -588,7 +614,7 @@
         var inter = { l: Math.max(u.l, bb.l), r: Math.min(u.r, bb.r), t: Math.max(u.t, bb.t), b: Math.min(u.b, bb.b) };
         var cover = ar(u) > 0 ? ar(inter) / ar(u) : ((u.l >= bb.l && u.r <= bb.r && u.t >= bb.t && u.b <= bb.b) ? 1 : 0);
         if (named) return cover >= 0.3 ? cand : null;
-        return (cover >= 0.5 && ar(bb) >= maxOther * 1.2) ? cand : null;
+        return (cover >= 0.3 && ar(bb) >= maxOther * 1.2) ? cand : null;   // text may stick out over the pill's edge
     }
 
     // ======================================================================== actions
@@ -622,7 +648,12 @@
                 err = writeExpressions(comp, g);
             } else {
                 lastPreset = null;
-                err = createGroup(comp, loose, S, t);
+                var cl = loose.length > 1 ? clusters(loose, t) : [loose];
+                if (cl.length <= 1) err = createGroup(comp, loose, S, t);
+                else { // separate pills: a group for each, then all of them in one master
+                    var units = buildUnits(comp, cl, S, t);
+                    if (units.length > 1) err = nestUnits(comp, units, S, t) || err;
+                }
                 if (lastPreset) showPreset(lastPreset);
             }
         } finally {
@@ -631,6 +662,7 @@
         if (err) alert("Done, but an expression reported:\n" + err);
     }
 
+    var LAST_BG = null;
     function createGroup(comp, layers, S, t) {
         var bg = S.bgMode === 0 ? pickBackground(layers, t) : null;
         var items = [], i;
@@ -671,10 +703,16 @@
             bg.name = (items.length === 1 ? items[0].name : "Auto Layout") + " BG";
             addBox(bg, [0.18, 0.42, 1, 1], S.visible);
         } else {
+            var root0 = bg.property("ADBE Root Vectors Group"), alBox = root0.property("AL Box");
+            if (alBox) { // made by Auto Layout before: keep that box, hide anything else
+                for (i = 1; i <= root0.numProperties; i++) if (root0.property(i).name !== "AL Box") root0.property(i).enabled = false;
+                alBox.enabled = true;
+            }
             var rect = findRect(bg);
+            if (rect && !alBox && countDrawables(root0) !== 1) rect = null;   // several shapes in one layer: one clean box instead
             herBox = rect ? rectInLayer(rect, tM) : layerBoxInLayer(bg, tM);
             if (rect) resetGroupTransforms(rect);
-            else { // e.g. a path from Figma: hide it, add a rectangle with the same fill colour
+            else { // e.g. a path from Figma, or several shapes: hide them, add one rectangle with the same fill colour
                 var root = bg.property("ADBE Root Vectors Group");
                 var fill = findByMatch(root, "ADBE Vector Graphic - Fill");
                 var col = fill ? fill.property("ADBE Vector Fill Color").value : [0.18, 0.42, 1, 1];
@@ -751,6 +789,7 @@
         }
         for (i = 1; i <= comp.numLayers; i++) comp.layer(i).selected = false;
         bg.selected = true;
+        LAST_BG = bg;
         return err;
     }
 
@@ -1005,36 +1044,42 @@
     // Select 2+ groups (e.g. pills) - or the pills' shapes + texts. A master group is made around
     // them in Rows layout, keeping the current rows, gap and row spacing exactly. Changing a
     // pill's text pushes only the pills after it in its row.
+    // one group per cluster of 2+ layers; a lone layer stays as it is
+    function buildUnits(comp, cl, S, t) {
+        var units = [];
+        for (var i = 0; i < cl.length; i++) {
+            if (cl[i].length === 1) { units.push(cl[i][0]); continue; }
+            LAST_BG = null;
+            createGroup(comp, cl[i], S, t);
+            if (LAST_BG) units.push(LAST_BG);
+        }
+        return units;
+    }
     function nestGroups(S) {
         var comp = activeComp(); if (!comp) return;
-        var t = comp.time, i, j;
-        var sel = comp.selectedLayers, orig = [], loose = [];
-        for (i = 0; i < sel.length; i++) { orig.push(sel[i]); if (!groupOf(sel[i])) loose.push(sel[i]); }
-
+        var t = comp.time, i;
+        var sel = comp.selectedLayers, loose = [], units = [];
+        for (i = 0; i < sel.length; i++) if (!groupOf(sel[i])) loose.push(sel[i]);
+        var gs = uniqueGroups(sel);
         app.beginUndoGroup("Auto Layout: nest groups");
-        // pills that aren't groups yet: one group per shape, with the layers sitting inside it
-        if (loose.length) {
-            var shapes = [], others = [];
-            for (i = 0; i < loose.length; i++) (isShape(loose[i]) ? shapes : others).push(loose[i]);
-            shapes.sort(function (a, b) { var A = compBounds(a, t), B = compBounds(b, t); return (B.r - B.l) * (B.b - B.t) - (A.r - A.l) * (A.b - A.t); });
-            var used = [];
-            for (i = 0; i < shapes.length; i++) {
-                var sb = compBounds(shapes[i], t), members = [];
-                for (j = 0; j < others.length; j++) {
-                    if (used[j]) continue;
-                    var ob = compBounds(others[j], t), cx = (ob.l + ob.r) / 2, cy2 = (ob.t + ob.b) / 2;
-                    if (cx >= sb.l && cx <= sb.r && cy2 >= sb.t && cy2 <= sb.b) { members.push(others[j]); used[j] = true; }
-                }
-                if (members.length) createGroup(comp, [shapes[i]].concat(members), S, t);
+        var err = "";
+        try {
+            for (i = 0; i < gs.length; i++) units.push(gs[i]);
+            if (loose.length) { // pills that aren't groups yet: layers that overlap become one group
+                var made = buildUnits(comp, clusters(loose, t), S, t);
+                for (i = 0; i < made.length; i++) units.push(made[i]);
             }
-        }
-        var gs = uniqueGroups(orig); // the original selection: every pill is a group now
-        if (gs.length < 2) {
-            app.endUndoGroup();
-            alert("Select 2 or more pills (their shapes + texts) or auto layout groups to nest them in a master group.");
-            return;
-        }
-
+            if (units.length < 2) {
+                alert("Select 2 or more pills (their shapes + texts) or auto layout groups to nest them in a master group.");
+                return;
+            }
+            err = nestUnits(comp, units, S, t);
+        } finally { app.endUndoGroup(); }
+        if (err) alert("Master group made, but an expression reported:\n" + err);
+    }
+    // put groups (or single layers) into one invisible master in Rows layout, keeping their arrangement
+    function nestUnits(comp, gs, S, t) {
+        var i, j;
         // rows from the current arrangement
         var info = [];
         for (i = 0; i < gs.length; i++) info.push({ L: gs[i], b: compBounds(gs[i], t) });
@@ -1100,10 +1145,9 @@
             var d = [before[i][0] - (b1.l + b1.r) / 2, before[i][1] - (b1.t + b1.b) / 2];
             if (Math.abs(d[0]) > 0.05 || Math.abs(d[1]) > 0.05) setFx(ordered[i], "AL Nudge", d);
         }
-        app.endUndoGroup();
         for (i = 1; i <= comp.numLayers; i++) comp.layer(i).selected = false;
         m.selected = true;
-        if (err) alert("Master group made, but an expression reported:\n" + err);
+        return err;
     }
 
     function removeFromGroup() {

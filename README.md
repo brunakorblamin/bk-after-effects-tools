@@ -68,7 +68,7 @@ GIF export needs ffmpeg (the GIF settings window can install it) and
 
 Figma-style auto layout for text, icons and shapes.
 
-- **Make group:** select layers to wrap them in a box that resizes with its content. Select a group plus loose layers to add them to it.
+- **Make group:** select layers to wrap them in a box that resizes with its content. Layers that overlap become one group, using the shape behind them as the box. Select several separate pills and each becomes a group, all inside one master. Select a group plus loose layers to add them to it.
 - Layout (horizontal / vertical), 9-point alignment, padding, gap and corner radius.
 - Use your own shape as the box and keep its design, stable text height, lock the layout at a frame, snap to layout.
 - **Nest groups in a master:** put several pills into one wrapping layout.

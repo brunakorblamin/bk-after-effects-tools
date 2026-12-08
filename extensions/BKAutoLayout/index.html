@@ -93,7 +93,7 @@
 </section>
 
 <div class="make-block">
-<button id="makeBtn" class="hero" title="Loose layers: make a new group.&#10;A group + loose layers: add them to it.&#10;Only groups: repair / update them (keeps their settings).">
+<button id="makeBtn" class="hero" title="Loose layers: layers that touch or overlap become one group (the shape behind them is the box).&#10;Several separate clusters: a group for each, all inside one master.&#10;A group + loose layers: add them to it.&#10;Only groups: repair / update them (keeps their settings).">
   <svg class="hero-logo" viewBox="0 0 98 107" fill="none" aria-hidden="true">
     <path d="M59.3918 62.8862L4.3705 34.3629"/>
     <path d="M41.991 53.5647L37.8988 105.747"/>
@@ -103,7 +103,7 @@
   <div id="logoAnim" class="hero-anim" aria-hidden="true"></div>
   <span class="hero-label"><span id="heroTitle" class="hero-title">Make group</span><span id="heroSub" class="hero-sub">Select layers to group</span></span>
 </button>
-<button id="nestBtn" class="dash-btn lockable" title="Select 2+ pills (shapes + texts) or groups. They go inside one master group in Rows layout, keeping the rows, gap and row spacing they have now.">
+<button id="nestBtn" class="dash-btn lockable" title="Select 2+ pills (shapes + texts, loose or already grouped) or groups. Overlapping layers become one pill; they all go inside one master group in Rows layout, keeping their rows, gap and row spacing.">
   <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="7.5" height="5" rx="2.5"/><rect x="13" y="5" width="7.5" height="5" rx="2.5"/><rect x="3.5" y="14" width="10" height="5" rx="2.5"/></svg>
   <span>Nest groups in a master</span>
 </button>
