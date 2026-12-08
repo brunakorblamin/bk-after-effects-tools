@@ -42,7 +42,17 @@
             { label: 'Wishlist BG', layers: [{ name: 'Next-gen visualization', keys: 3 }], bgKeys: true, bgName: 'Wishlist BG' },
             { label: 'Profile BG', layers: [{ name: 'Profile', keys: 4 }, { name: 'Icon', keys: 2 }], bgKeys: false, bgName: '' },
             { label: 'Settings BG', layers: [{ name: 'Settings', keys: 2 }], bgKeys: false, bgName: '' }] });
-        if (code.indexOf('BKAL_info') === 0) return JSON.stringify({ ok: true, comp: 'Chapter 04 - 01', layers: 3, loose: 3, groups: [] });
+        if (code.indexOf('BKAL_info') === 0) {
+            var mode = window.__mockSel || 'loose';
+            if (mode === 'pill') return JSON.stringify({ ok: true, comp: 'Chapter 01 - 01', layers: 1, loose: 0, groups: [{ name: 'Wishlist BG', items: 1, master: false, nested: true }],
+                edit: { id: '5:Wishlist BG', name: 'Wishlist BG', count: 1, master: false, nested: true, masterName: 'Auto Layout Master', items: 1,
+                        values: { layout: 1, alignH: 2, alignV: 2, padH: 40.2, padV: 29.3, gap: 8, radius: 999 } } });
+            if (mode === 'master') return JSON.stringify({ ok: true, comp: 'Chapter 01 - 01', layers: 1, loose: 0, groups: [{ name: 'Auto Layout Master', items: 9, master: true, nested: false }],
+                edit: { id: '9:Auto Layout Master', name: 'Auto Layout Master', count: 1, master: true, nested: false, masterName: '', items: 9,
+                        values: { layout: 3, alignH: 1, alignV: 1, padH: 0, padV: 0, gap: 12, radius: 0, rowGap: 10 } } });
+            return JSON.stringify({ ok: true, comp: 'Chapter 04 - 01', layers: 3, loose: 3, groups: [] });
+        }
+        if (code.indexOf('BKAL_selectMaster') === 0) { window.__mockSel = 'master'; return JSON.stringify({ ok: true, name: 'Auto Layout Master' }); }
         return JSON.stringify({ ok: true, messages: ['Preview mode: open the panel inside After Effects to use it.'] });
     }
 
@@ -57,36 +67,74 @@
     }
 
     // ------------------------------------------------------------------ controls
+    // EDIT = the selected group (fields show and change ITS values, live); no group selected = defaults for new groups
+    var EDIT = null, LIVE_KEYS = { layout: 1, alignH: 1, alignV: 1, padH: 1, padV: 1, gap: 1, radius: 1, rowGap: 1 };
+    function val(k) { return (EDIT && LIVE_KEYS[k] && EDIT.values[k] !== undefined) ? EDIT.values[k] : S[k]; }
+    var liveT = {};
+    function change(k, v, now) {
+        if (EDIT && LIVE_KEYS[k]) {
+            EDIT.values[k] = v;
+            clearTimeout(liveT[k]);
+            liveT[k] = setTimeout(function () {
+                if (busy) return;
+                jsxJSON('BKAL_set(' + arg({ key: k, value: v }) + ')').then(function (r) {
+                    if (r && r.messages && r.messages.length) toast(r.messages.join('\n'), false);
+                });
+            }, now ? 0 : 160);
+        } else { S[k] = v; save(); }
+    }
+    var segPainters = [];
     Array.prototype.forEach.call(document.querySelectorAll('.seg'), function (seg) {
         var key = seg.getAttribute('data-key');
         function paint() {
-            Array.prototype.forEach.call(seg.children, function (b) { b.classList.toggle('on', String(S[key]) === b.getAttribute('data-v')); });
+            Array.prototype.forEach.call(seg.children, function (b) { b.classList.toggle('on', String(val(key)) === b.getAttribute('data-v')); });
         }
         seg.addEventListener('click', function (e) {
             var b = e.target.closest('button'); if (!b) return;
-            S[key] = parseInt(b.getAttribute('data-v'), 10); save(); paint();
+            change(key, parseInt(b.getAttribute('data-v'), 10), true); paint();
         });
-        paint();
+        segPainters.push(paint); paint();
     });
 
     var H_TXT = ['', 'Left', 'Center', 'Right'], V_TXT = ['', 'Top', 'Center', 'Bottom'];
     function paintAlign() {
+        var h = Math.round(val('alignH')), v = Math.round(val('alignV'));
         Array.prototype.forEach.call($('alignGrid').children, function (b) {
-            b.classList.toggle('on', +b.getAttribute('data-h') === S.alignH && +b.getAttribute('data-v') === S.alignV);
-            b.title = H_TXT[+b.getAttribute('data-h')] + ' \u00b7 ' + V_TXT[+b.getAttribute('data-v')];
+            b.classList.toggle('on', +b.getAttribute('data-h') === h && +b.getAttribute('data-v') === v);
+            b.title = H_TXT[+b.getAttribute('data-h')] + ' · ' + V_TXT[+b.getAttribute('data-v')];
         });
-        $('alignTxt').textContent = H_TXT[S.alignH] + ' \u00b7 ' + V_TXT[S.alignV];
+        $('alignTxt').textContent = (H_TXT[h] || '') + ' · ' + (V_TXT[v] || '');
     }
     $('alignGrid').addEventListener('click', function (e) {
         var b = e.target.closest('button'); if (!b) return;
-        S.alignH = +b.getAttribute('data-h'); S.alignV = +b.getAttribute('data-v'); save(); paintAlign();
+        change('alignH', +b.getAttribute('data-h'), true); change('alignV', +b.getAttribute('data-v'), true); paintAlign();
     });
     paintAlign();
 
-    ['padH', 'padV', 'gap', 'radius', 'margin'].forEach(function (k) {
-        var el = $(k);
-        el.value = S[k];
-        el.addEventListener('input', function () { var v = parseFloat(String(el.value).replace(',', '.')); if (!isNaN(v)) { S[k] = v; save(); } });
+    var NUMS = ['padH', 'padV', 'gap', 'radius', 'rowGap', 'margin'];
+    NUMS.forEach(function (k) {
+        var el = $(k); if (!el) return;
+        el.value = val(k);
+        el.addEventListener('input', function () { var v = parseFloat(String(el.value).replace(',', '.')); if (!isNaN(v)) change(k, v); });
+    });
+    // show the selected group (or the defaults) in every field
+    function paintFields(force) {
+        NUMS.forEach(function (k) { var el = $(k); if (el && (force || document.activeElement !== el) && val(k) !== undefined) el.value = val(k); });
+        segPainters.forEach(function (f) { f(); });
+        paintAlign();
+        var m = !!(EDIT && EDIT.master);
+        $('rowGapCell').hidden = !m;
+        $('gapLbl').textContent = m ? 'Gap between pills' : 'Gap';
+        $('layoutNode').classList.toggle('locked', m);
+        var tag = $('editTag');
+        if (EDIT) {
+            tag.hidden = false;
+            $('editName').textContent = (EDIT.master ? 'Master · ' : '') + EDIT.name + (EDIT.count > 1 ? ' + ' + (EDIT.count - 1) + ' more' : '');
+            $('editMaster').hidden = !EDIT.nested;
+        } else tag.hidden = true;
+    }
+    $('editMaster').addEventListener('click', function () {
+        jsxJSON('BKAL_selectMaster()').then(function () { refreshInfo(); });
     });
 
     Array.prototype.forEach.call(document.querySelectorAll('.node.toggle'), function (n) {
@@ -109,7 +157,7 @@
 
     // the preset measured from your background shape shows up in the fields
     function showPreset(P) {
-        ['padH', 'padV', 'gap', 'radius'].forEach(function (k) { if (P[k] !== undefined && P[k] !== null) { S[k] = P[k]; $(k).value = P[k]; } });
+        ['padH', 'padV', 'gap', 'radius'].forEach(function (k) { if (P[k] !== undefined && P[k] !== null) { S[k] = P[k]; if (!EDIT) $(k).value = P[k]; } });
         save();
     }
 
@@ -138,6 +186,9 @@
         if (busy) return;
         jsxJSON('BKAL_info()').then(function (i) {
             if (busy || !i || !i.ok) return;
+            var ne = (i.edit && !(i.loose || 0)) ? i.edit : null;
+            var changed = (ne ? ne.id : '') !== (EDIT ? EDIT.id : '');
+            if (changed || (ne && !anyLivePending())) { EDIT = ne; paintFields(changed); }
             if (!i.comp) { heroTitle.textContent = 'Make group'; heroSub.textContent = 'Open a composition'; return; }
             var g = i.groups || [], loose = i.loose || 0;
             if (!i.layers) { heroTitle.textContent = 'Make group'; heroSub.textContent = 'Select layers to group'; }
@@ -153,6 +204,7 @@
             }
         });
     }
+    function anyLivePending() { for (var k in liveT) if (liveT[k]) return document.activeElement && NUMS.indexOf(document.activeElement.id) >= 0; return false; }
     window.addEventListener('focus', refreshInfo);
     document.addEventListener('mouseenter', refreshInfo);
     setInterval(refreshInfo, 2000);

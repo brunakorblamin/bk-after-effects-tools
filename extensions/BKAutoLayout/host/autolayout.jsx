@@ -424,7 +424,7 @@
         setFx(bg, "AL Direction", 1);
     }
     function applySettingsTo(bg, S) {
-        setFx(bg, "AL Layout", S.layout);
+        if (Math.round(fxVal(bg, "AL Layout") || 1) !== 3) setFx(bg, "AL Layout", S.layout);   // a master stays in Rows
         setFx(bg, "AL Align H", S.alignH);
         setFx(bg, "AL Align V", S.alignV);
         setFx(bg, "AL Padding H", S.padH);
@@ -1376,6 +1376,49 @@
         return str({ ok: true, messages: MSG, preset: PRESET });
     };
 
+
+    // ---------------------------------------------------------------- live editing from the panel
+    var LIVE = { layout: "AL Layout", alignH: "AL Align H", alignV: "AL Align V", padH: "AL Padding H", padV: "AL Padding V",
+                 gap: "AL Gap", radius: "AL Radius", rowGap: "AL Row Gap" };
+    function groupValues(bg) {
+        var v = {};
+        for (var k in LIVE) if (LIVE.hasOwnProperty(k)) { var x = fxVal(bg, LIVE[k]); if (x !== null) v[k] = Math.round(x * 100) / 100; }
+        return v;
+    }
+    $.global.BKAL_set = function (json) {
+        MSG = [];
+        try {
+            var c = activeComp(); if (!c) return str({ ok: false, messages: MSG });
+            var a = eval("(" + json + ")"), gs = uniqueGroups(c.selectedLayers), t = c.time;
+            if (!gs.length || !LIVE[a.key]) return str({ ok: false });
+            app.beginUndoGroup("Auto Layout: " + a.key);
+            try {
+                for (var i = 0; i < gs.length; i++) {
+                    var g = gs[i], isMaster = Math.round(fxVal(g, "AL Layout") || 1) === 3;
+                    if (a.key === "layout" && isMaster) continue;                 // a master stays in Rows
+                    if (a.key === "rowGap" && !getFx(g, "AL Row Gap")) continue;
+                    var before = canMove(g) ? boxCenter(g, t) : null;
+                    setFx(g, LIVE[a.key], a.value);
+                    if (a.key === "alignH" || a.key === "layout") syncTextJustification(c, g);
+                    keepPlace(g, t, before);
+                }
+            } finally { app.endUndoGroup(); }
+            return str({ ok: true, messages: MSG });
+        } catch (e) { return str({ ok: false, messages: [e.toString()] }); }
+    };
+    // a pill inside a master is selected: select the master instead (to edit the space between pills)
+    $.global.BKAL_selectMaster = function () {
+        try {
+            var c = activeComp(); if (!c) return str({ ok: false });
+            var gs = uniqueGroups(c.selectedLayers), m = null;
+            for (var i = 0; i < gs.length && !m; i++) if (isNested(gs[i])) m = gs[i].parent;
+            if (!m) return str({ ok: false });
+            for (i = 1; i <= c.numLayers; i++) c.layer(i).selected = false;
+            m.selected = true;
+            return str({ ok: true, name: m.name });
+        } catch (e) { return str({ ok: false }); }
+    };
+
     // what is selected right now (for the panel's status line)
     $.global.BKAL_info = function () {
         try {
@@ -1387,7 +1430,14 @@
                 out.push({ name: gs[j].name, items: childrenOf(c, gs[j]).length,
                            master: Math.round(fxVal(gs[j], "AL Layout") || 1) === 3, nested: isNested(gs[j]) });
             }
-            return str({ ok: true, comp: c.name, layers: sel.length, loose: loose, groups: out });
+            var edit = null;
+            if (gs.length) {
+                var g0 = gs[0];
+                edit = { id: g0.index + ":" + g0.name, name: g0.name, count: gs.length, values: groupValues(g0),
+                         master: Math.round(fxVal(g0, "AL Layout") || 1) === 3, nested: isNested(g0),
+                         masterName: isNested(g0) ? g0.parent.name : "", items: childrenOf(c, g0).length };
+            }
+            return str({ ok: true, comp: c.name, layers: sel.length, loose: loose, groups: out, edit: edit });
         } catch (e) {
             return str({ ok: false, error: e.toString() });
         }

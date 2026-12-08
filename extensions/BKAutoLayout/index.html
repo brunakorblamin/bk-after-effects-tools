@@ -19,10 +19,10 @@
   <div class="sec-body">
     <div class="rail">
 
-      <div class="node">
+      <div id="layoutNode" class="node">
         <span class="mark circle on"></span>
         <div class="node-body">
-          <label class="lbl">Layout</label>
+          <label class="lbl">Layout <em class="rows-note">master: Rows</em></label>
           <div class="seg" data-key="layout">
             <button data-v="1">Horizontal</button>
             <button data-v="2">Vertical</button>
@@ -49,11 +49,16 @@
         <span class="mark circle on"></span>
         <div class="node-body">
           <label class="lbl">Spacing</label>
+          <div id="editTag" class="edit-tag" hidden>
+            <span class="edit-dot" aria-hidden="true"></span><span class="edit-txt">Editing <b id="editName"></b> &middot; live</span>
+            <button id="editMaster" class="edit-master" type="button" hidden title="Select the master group to change the space between the pills">Edit master spacing &rarr;</button>
+          </div>
           <div class="pair">
             <div class="cell"><span class="unit">Padding H</span><input id="padH" class="field num" type="number" step="1"></div>
             <div class="cell"><span class="unit">Padding V</span><input id="padV" class="field num" type="number" step="1"></div>
-            <div class="cell"><span class="unit">Gap</span><input id="gap" class="field num" type="number" step="1"></div>
+            <div class="cell"><span id="gapLbl" class="unit" title="Space between the items in a group (in a master: between the pills side by side)">Gap</span><input id="gap" class="field num" type="number" step="1"></div>
             <div class="cell"><span class="unit">Radius</span><input id="radius" class="field num" type="number" step="1" title="999 = pill"></div>
+            <div id="rowGapCell" class="cell" hidden><span class="unit" title="Space between the rows of pills">Row gap</span><input id="rowGap" class="field num" type="number" step="1"></div>
           </div>
         </div>
       </div>
