@@ -623,8 +623,13 @@
         var sel = comp.selectedLayers, t = comp.time, i;
         if (!sel.length) { alert("Select the layers to lay out (text, shapes, images... any mix)."); return; }
 
-        var groups = uniqueGroups(sel), loose = [];
-        for (i = 0; i < sel.length; i++) if (!groupOf(sel[i])) loose.push(sel[i]);
+        var groups = [], loose = [], gSeen = {};
+        for (i = 0; i < sel.length; i++) {
+            var gi = groupOf(sel[i]);
+            if (!gi || masterItemOf(sel[i])) { loose.push(sel[i]); continue; }   // a master's plain item can become a group
+            if (!gSeen[gi.index]) { gSeen[gi.index] = true; groups.push(gi); }
+        }
+        rememberSlots(comp, loose);
 
         // a master + other groups and/or layers: everything goes into that master
         var mList = [], others = [];
@@ -670,10 +675,16 @@
                 err = writeExpressions(comp, g);
             } else {
                 lastPreset = null;
-                var cl = loose.length > 1 ? clusters(loose, t) : [loose];
-                if (cl.length <= 1) err = createGroup(comp, loose, S, t);
-                else { // separate pills: a group for each (Nest groups in a master puts them in a master)
+                var cl = loose.length > 1 ? clusters(loose, t) : [loose], multi = false;
+                for (i = 0; i < cl.length; i++) if (cl[i].length > 1) multi = true;
+                if (cl.length <= 1 || !multi) {               // one group (separate layers that don't touch: one group, as before)
+                    LAST_BG = null;
+                    err = createGroup(comp, loose, S, t);
+                    err = reslot(comp, LAST_BG) || err;
+                    if (LAST_BG) { for (i = 1; i <= comp.numLayers; i++) comp.layer(i).selected = false; LAST_BG.selected = true; }
+                } else { // separate pills: a group for each (Nest groups in a master puts them in a master)
                     var units = buildUnits(comp, cl, S, t);
+                    for (i = 0; i < units.length; i++) err = reslot(comp, units[i]) || err;
                     for (i = 1; i <= comp.numLayers; i++) comp.layer(i).selected = false;
                     for (i = 0; i < units.length; i++) units[i].selected = true;
                 }
@@ -1093,6 +1104,53 @@
     // Select 2+ groups (e.g. pills) - or the pills' shapes + texts. A master group is made around
     // them in Rows layout, keeping the current rows, gap and row spacing exactly. Changing a
     // pill's text pushes only the pills after it in its row.
+    // ---------------------------------------------------------------- a plain item of a master can become a group in its slot
+    function isMasterBg(g) { return !!g && Math.round(fxVal(g, "AL Layout") || 1) === 3; }
+    function masterItemOf(L) { var g = groupOf(L); return (g && g !== L && isMasterBg(g)) ? g : null; }
+    var SLOTS = [];   // [{L, m, order:[layers], rows:[bool]}] remembered before grouping
+    function rememberSlots(comp, layers) {
+        SLOTS = [];
+        for (var i = 0; i < layers.length; i++) {
+            var m = masterItemOf(layers[i]); if (!m) continue;
+            var ord = itemsInOrder(comp, m), rows = [];
+            for (var k = 0; k < ord.length; k++) rows.push(!!(getFx(ord[k], "AL Break") && fxVal(ord[k], "AL Break")));
+            SLOTS.push({ L: layers[i], m: m, order: ord, rows: rows });
+        }
+    }
+    // a new group made from a master's item goes back into the master, where that item was
+    function reslot(comp, bg) {
+        if (!bg) return "";
+        for (var s = 0; s < SLOTS.length; s++) {
+            var sl = SLOTS[s];
+            if (!(sl.L === bg || (sl.L.parent && sl.L.parent === bg))) continue;
+            var m = sl.m, ord = sl.order.slice(0), i, j;
+            for (i = 0; i < ord.length; i++) if (ord[i] === sl.L) ord[i] = bg;
+            var seen = [], clean = [];                       // drop items that moved inside the new group
+            for (i = 0; i < ord.length; i++) {
+                var keep = ord[i] === bg || (ord[i].parent === m);
+                for (j = 0; j < seen.length; j++) if (seen[j] === ord[i]) keep = false;
+                if (keep) { clean.push({ L: ord[i], row: sl.rows[i] }); seen.push(ord[i]); }
+            }
+            if (bg.parent !== m) { setFx(bg, "AL Previous", 0); attachItems(comp, m, [bg], 1); }
+            if (sl.L !== bg && getFx(sl.L, "AL Break")) removeFx(sl.L, "AL Break");   // the old item is a normal item of its group now
+            for (i = 0; i < clean.length; i++) {
+                setFx(clean[i].L, "AL Item", i + 1);
+                if (clean[i].row) { ensureFx(clean[i].L, "ADBE Checkbox Control", "AL Break"); setFx(clean[i].L, "AL Break", 1); }
+                else if (getFx(clean[i].L, "AL Break")) setFx(clean[i].L, "AL Break", 0);
+            }
+            var lowest = m;                                  // the master stays under every pill
+            var kids = childrenOf(comp, m);
+            for (i = 0; i < kids.length; i++) {
+                if (kids[i].index > lowest.index) lowest = kids[i];
+                var kk = childrenOf(comp, kids[i]);
+                for (j = 0; j < kk.length; j++) if (kk[j].index > lowest.index) lowest = kk[j];
+            }
+            if (lowest !== m) m.moveAfter(lowest);
+            SLOTS.splice(s, 1);
+            return writeExpressions(comp, m);
+        }
+        return "";
+    }
     // put groups (or single layers) into an existing master, after its last pill
     function addToMaster(comp, m, units, t) {
         var add = [], i;
@@ -1371,9 +1429,13 @@
     }
     function planFor(action, S) {
         var comp = activeComp(); if (!comp) return [];
-        var sel = comp.selectedLayers, t = comp.time, loose = [], i, out = [];
-        for (i = 0; i < sel.length; i++) if (!groupOf(sel[i])) loose.push(sel[i]);
+        var sel = comp.selectedLayers, t = comp.time, loose = [], i, out = [], sel2 = [];
+        for (i = 0; i < sel.length; i++) {
+            if (!groupOf(sel[i]) || (action === "make" && masterItemOf(sel[i]))) loose.push(sel[i]);
+            else sel2.push(sel[i]);
+        }
         if (!loose.length) return out;
+        if (action === "make") sel = sel2;
         var cl;
         if (action === "make") {
             var gsel = uniqueGroups(sel);
@@ -1384,7 +1446,9 @@
                 return out;
             }
             cl = loose.length > 1 ? clusters(loose, t) : [loose];
-            if (cl.length === 1) { var one = planGroup(loose, S, t); return one ? [one] : out; }
+            var multiP = false;
+            for (i = 0; i < cl.length; i++) if (cl[i].length > 1) multiP = true;
+            if (cl.length === 1 || !multiP) { var one = planGroup(loose, S, t); return one ? [one] : out; }
         } else cl = clusters(loose, t);
         for (i = 0; i < cl.length; i++) {
             if (cl[i].length < 2) continue;
@@ -1532,8 +1596,12 @@
         try {
             var c = app.project.activeItem;
             if (!(c && c instanceof CompItem)) return str({ ok: true, comp: null });
-            var sel = c.selectedLayers, gs = uniqueGroups(sel), loose = 0, out = [];
-            for (var i = 0; i < sel.length; i++) if (!groupOf(sel[i])) loose++;
+            var sel = c.selectedLayers, gs = [], loose = 0, out = [], gSeen = {};
+            for (var i = 0; i < sel.length; i++) {
+                var gi = groupOf(sel[i]);
+                if (!gi || (sel.length > 1 && masterItemOf(sel[i]))) { loose++; continue; }   // a master's plain item, with others: it can become a group
+                if (!gSeen[gi.index]) { gSeen[gi.index] = true; gs.push(gi); }
+            }
             for (var j = 0; j < gs.length; j++) {
                 out.push({ name: gs[j].name, items: childrenOf(c, gs[j]).length,
                            master: Math.round(fxVal(gs[j], "AL Layout") || 1) === 3, nested: isNested(gs[j]) });
