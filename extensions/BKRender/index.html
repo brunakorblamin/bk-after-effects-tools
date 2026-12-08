@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BK Render</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="bkTintAccent" color-interpolation-filters="sRGB"><feFlood flood-color="#F6AE55"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+  <filter id="bkTintBusy" color-interpolation-filters="sRGB"><feFlood flood-color="#7C2EA6"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+</svg>
+<button id="renderBtn" class="render-btn" title="Render to MP4">
+  <svg class="logo" viewBox="0 0 98 107" fill="none" aria-hidden="true">
+    <path d="M59.3918 62.8862L4.3705 34.3629"/>
+    <path d="M41.991 53.5647L37.8988 105.747"/>
+    <path d="M28.2217 5.2627C34.6545 14.9246 56.8661 30.8233 94.2505 17.1222"/>
+    <path d="M27.6906 6.44629L79.7131 100.193"/>
+  </svg>
+  <div id="logoAnim" class="logo-anim" aria-hidden="true"></div>
+  <span class="render-label"><span id="renderTitle">Render</span><span id="renderSub" class="render-sub">Select comps</span></span>
+</button>
+<button id="cancelBtn" class="cancel-btn" hidden>
+  <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span id="cancelTxt">Cancel render</span>
+</button>
+<button id="addBtn" class="add-btn" title="Add the selected comps to the queue with the current settings">
+  <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Add to queue</span>
+</button>
+
+<section class="sec" data-sec="queue" id="queueSec">
+  <header class="sec-head"><span>Queue <b id="qCount" class="q-count"></b></span><i class="chev"></i></header>
+  <div class="sec-body">
+    <div id="qEmpty" class="q-empty">Select comps, set the options below and click <b>Add to queue</b>. Each item keeps its own settings. Then hit Render to do them all.</div>
+    <div id="queue" class="queue"></div>
+    <div id="qTools" class="q-tools">
+      <button id="qClearDone" class="link">Clear finished</button>
+      <button id="qClearAll" class="link">Clear all</button>
+    </div>
+  </div>
+</section>
+
+<section class="sec" data-sec="options">
+  <header class="sec-head"><span>Options</span><i class="chev"></i></header>
+  <div class="sec-body rail">
+
+    <div class="node">
+      <span class="mark circle on"></span>
+      <div class="node-body">
+        <label class="lbl">File name <em>[comp] [date]</em></label>
+        <div class="row">
+          <input id="name" class="field grow" type="text" spellcheck="false" placeholder="Comp name">
+          <button id="clearName" class="icon-btn" title="Clear: use the comp name">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="node">
+      <span class="mark circle on"></span>
+      <div class="node-body">
+        <label class="lbl">Relative path from Ae project</label>
+        <div class="row">
+          <input id="rel" class="field grow" type="text" spellcheck="false" placeholder="./ (next to the project)">
+          <button id="browse" class="icon-btn" title="Choose folder">
+            <svg viewBox="0 0 24 24"><path d="M3 7.5V18a1.5 1.5 0 0 0 1.5 1.5h15A1.5 1.5 0 0 0 21 18V9a1.5 1.5 0 0 0-1.5-1.5h-7.2L10.5 5.25H4.5A1.5 1.5 0 0 0 3 6.75Z"/></svg>
+          </button>
+          <button id="clearRel" class="icon-btn" title="Clear">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="node">
+      <span class="mark circle on"></span>
+      <div class="node-body">
+        <label class="lbl">Output module before compression</label>
+        <div class="select-wrap"><select id="template" class="field"></select></div>
+      </div>
+    </div>
+
+    <div class="node">
+      <span class="mark sq on"></span>
+      <div class="node-body">
+        <label class="lbl">Format <em>pick one or more</em></label>
+        <div class="seg multi" data-key="formats">
+          <button data-v="h264">MP4 <em>H.264</em></button>
+          <button data-v="h265">MP4 <em>H.265</em></button>
+          <button data-v="webm">WebM</button>
+          <button data-v="gif">GIF</button>
+          <button data-v="prores">MOV <em>ProRes 4444</em></button>
+        </div>
+        <div id="gifRow" class="row sub-row">
+          <input id="gifFps" class="field num" type="number" min="1" max="50" step="1">
+          <span class="unit">fps</span>
+          <input id="gifWidth" class="field num" type="number" min="0" step="10">
+          <span class="unit">px wide (0 = original) &middot; GIF</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="node">
+      <span class="mark sq on"></span>
+      <div class="node-body">
+        <label class="lbl">Quality</label>
+        <div class="seg" data-key="quality">
+          <button data-v="low">Low</button>
+          <button data-v="med">Med</button>
+          <button data-v="high">High</button>
+          <button data-v="size">Max MB</button>
+        </div>
+        <div id="sizeRow" class="row size-row">
+          <input id="sizeMB" class="field num" type="number" min="0.2" step="0.1">
+          <span class="unit">MB max per file &middot; best quality that fits (GIF: shrinks size/fps to fit)</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="node toggle" data-key="tune">
+      <span class="mark sq"></span>
+      <div class="node-body"><span class="lbl">Optimize for motion graphics <em>MP4 &middot; sharp edges, flat colour</em></span></div>
+    </div>
+    <div class="node toggle" data-key="alpha" id="alphaNode">
+      <span class="mark sq"></span>
+      <div class="node-body"><span class="lbl">Keep transparency <em>WebM / GIF / ProRes &middot; output module with Alpha</em></span></div>
+    </div>
+    <div class="node toggle" data-key="audio">
+      <span class="mark sq"></span>
+      <div class="node-body"><span class="lbl">Include audio <em>MP4 AAC &middot; WebM Opus</em></span></div>
+    </div>
+    <div class="node toggle" data-key="del">
+      <span class="mark sq"></span>
+      <div class="node-body"><span class="lbl">Delete original render file</span></div>
+    </div>
+    <div class="node toggle" data-key="open">
+      <span class="mark sq"></span>
+      <div class="node-body"><span class="lbl">Open render folder</span></div>
+    </div>
+  </div>
+</section>
+
+
+<section class="sec collapsed" data-sec="system">
+  <header class="sec-head"><span>System</span><i class="chev"></i></header>
+  <div class="sec-body">
+    <label class="lbl">FFmpeg</label>
+    <div class="row">
+      <input id="ffmpeg" class="field grow" type="text" spellcheck="false" placeholder="auto-detect">
+      <button id="detect" class="btn">Detect</button>
+    </div>
+    <div id="ffStatus" class="status"></div>
+    <button id="resetBtn" class="btn wide">Reset settings</button>
+  </div>
+</section>
+
+<footer class="foot">
+  <span>BK Render &middot; 1.5.0</span>
+  <span>&copy; 2026 Bruna Korb Lamin</span>
+</footer>
+
+<div id="toast" class="toast"></div>
+
+<script src="js/lib/lottie_svg.min.js"></script>
+<script src="js/logo-anim.js"></script>
+<script src="js/encode.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

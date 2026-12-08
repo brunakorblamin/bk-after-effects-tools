@@ -1,11 +1,11 @@
 # BK After Effects Tools
 
-Free panels for Adobe After Effects by **Bruna Korb Lamin**: a motion toolkit and Figma-style auto layout.
+Free panels for Adobe After Effects by **Bruna Korb Lamin**: a motion toolkit, Figma-style auto layout and a one-click renderer.
 They share one dark, compact design, scale with the panel width, and every button explains itself on hover.
 
-| BK Motion Tools | BK Auto Layout |
-|:-:|:-:|
-| ![BK Motion Tools](docs/bk-motion-tools.png) | ![BK Auto Layout](docs/bk-auto-layout.png) |
+| BK Motion Tools | BK Auto Layout | BK Render |
+|:-:|:-:|:-:|
+| ![BK Motion Tools](docs/bk-motion-tools.png) | ![BK Auto Layout](docs/bk-auto-layout.png) | ![BK Render](docs/bk-render.png) |
 
 ## Requirements
 
@@ -20,6 +20,7 @@ Each tool is a separate download. Get the one you want from the **[Releases page
 |---|---|
 | BK Motion Tools | `BKMotionTools-v2.0.0.zip` |
 | BK Auto Layout | `BKAutoLayout-v2.0.0.zip` |
+| BK Render | `BKRender-v1.5.0.zip` (also needs FFmpeg, see below) |
 
 (Or click the green **Code** button → **Download ZIP** to get everything at once.)
 
@@ -74,10 +75,30 @@ Figma-style auto layout for text, icons and shapes.
 - **Row of groups:** chain groups side by side, or duplicate a button and chain it.
 - **Release:** bake the layout into plain values.
 
+## BK Render
+
+Renders comps to small, sharp **MP4 (H.264 / H.265), WebM, GIF or ProRes 4444** in one click.
+After Effects renders a lossless file once, then FFmpeg makes every format you picked from it.
+
+- **Queue:** select comps, set the options, **+ Add to queue**. Each item keeps its own settings. Click the BK logo to render the whole list. The queue is saved, even if you close After Effects.
+- **File name:** empty = the comp's name. `[comp]` and `[date]` work as tags, e.g. `[comp]_v01`.
+- **Relative path:** saved next to your `.aep`, e.g. `../Delivery/mp4` (folders are created).
+- **Quality:** Low / Med / High, or **Max MB** to fit a size limit (ad specs, email, WhatsApp).
+- **Keep transparency:** WebM, GIF and ProRes. Check transparent WebM in Chrome; QuickTime and VLC show a solid colour.
+- **Cancel render** stops everything; unfinished items go back to the queue.
+
+**BK Render needs FFmpeg** (free):
+- **macOS:** install [Homebrew](https://brew.sh), then run `brew install ffmpeg` in Terminal.
+- **Windows:** run `winget install Gyan.FFmpeg` in PowerShell, or download it from [gyan.dev](https://www.gyan.dev/ffmpeg/builds/).
+- Then open **SYSTEM** in the panel and click **Detect**, or paste the path to ffmpeg.
+
+It also needs *Settings → Scripting & Expressions → Allow Scripts to Write Files and Access Network*.
+
 ## Troubleshooting
 
 - **The panel isn't in Window → Extensions:** quit and reopen After Effects after installing. Check that the folder is in the extensions folder above and named exactly as in `extensions/`.
 - **The panel is blank:** run the installer again; it turns on the unsigned-extensions setting.
+- **BK Render says "FFmpeg not found":** open SYSTEM → Detect, or paste the full path to ffmpeg.
 - **A button does nothing:** look for a message at the bottom of the panel. Most tools need a composition open and layers or keyframes selected.
 
 ## Change it, share it
