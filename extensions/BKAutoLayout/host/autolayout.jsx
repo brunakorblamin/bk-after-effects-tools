@@ -652,7 +652,7 @@
                 if (cl.length <= 1) err = createGroup(comp, loose, S, t);
                 else { // separate pills: a group for each, then all of them in one master
                     var units = buildUnits(comp, cl, S, t);
-                    if (units.length > 1) err = nestUnits(comp, units, S, t) || err;
+                    if (units.length > 1 && !BATCH_CANCEL) err = nestUnits(comp, units, S, t) || err;
                 }
                 if (lastPreset) showPreset(lastPreset);
             }
@@ -662,7 +662,7 @@
         if (err) alert("Done, but an expression reported:\n" + err);
     }
 
-    var LAST_BG = null;
+    var LAST_BG = null, ANIM_ALL = null, BATCH_LEFT = 0, BATCH_CANCEL = false;   // batch: one animation answer for every group
     function createGroup(comp, layers, S, t) {
         var bg = S.bgMode === 0 ? pickBackground(layers, t) : null;
         var items = [], i;
@@ -679,9 +679,13 @@
         var bgKeys = bg ? capturePos(bg, t) : null;
         var animChoice = null; // { src: keys } -> move to group
         if (anims.length) {
-            var ans = askAnimation(anims, bgKeys);
-            if (ans === null) return ""; // cancelled
-            animChoice = ans;
+            if (ANIM_ALL) animChoice = ANIM_ALL.move ? { move: true, src: anims[0].keys } : { move: false };
+            else {
+                var ans = askAnimation(anims, bgKeys, BATCH_LEFT);
+                if (ans === null) { BATCH_CANCEL = true; return ""; } // cancelled
+                animChoice = ans;
+                if (ans.all) ANIM_ALL = { move: ans.move };
+            }
         }
 
         var u = bg ? compBounds(bg, t) : union(items, t);
@@ -799,7 +803,7 @@
         try {
             if (p.dimensionsSeparated && (L.transform.xPosition.numKeys || L.transform.yPosition.numKeys)) p.dimensionsSeparated = false;
         } catch (e) { }
-        if (p.dimensionsSeparated || p.numKeys === 0) return null;
+        if (p.dimensionsSeparated || p.numKeys < 2) return null;   // 1 key holds one value: not an animation
         var ref = p.valueAtTime(t, true), out = [];
         for (var k = 1; k <= p.numKeys; k++) {
             var v = p.keyValue(k), d = [];
@@ -855,7 +859,7 @@
     function fit(arr, n) { var o = []; for (var i = 0; i < n; i++) o.push(arr[i] || 0); return o; }
 
     // returns null (cancel), { move: false } or { move: true, src: keys }
-    function askAnimation(anims, bgKeys) {
+    function askAnimation(anims, bgKeys, others) {
         var allSame = true, i;
         for (i = 1; i < anims.length; i++) if (!sameMotion(anims[i].keys, anims[0].keys)) { allSame = false; break; }
         var d = new Window("dialog", "Auto Layout - existing animation");
@@ -883,13 +887,19 @@
         rbMove.value = true;
         rbMove.onClick = function () { g.enabled = !bgKeys; };
         rbKeep.onClick = function () { g.enabled = false; };
+        var cbAll = null;
+        if (others > 0) {
+            cbAll = d.add("checkbox", undefined, "Apply this choice to the other " + others + " group" + (others === 1 ? "" : "s") + " (don't ask again)");
+            cbAll.value = true;
+        }
         var gb = d.add("group");
         gb.alignment = "right";
-        gb.add("button", undefined, "Cancel", { name: "cancel" });
+        gb.add("button", undefined, others > 0 ? "Cancel all" : "Cancel", { name: "cancel" });
         gb.add("button", undefined, "OK", { name: "ok" });
         if (d.show() !== 1) return null;
-        if (rbKeep.value) return { move: false };
-        return { move: true, src: anims[dd.selection ? dd.selection.index : 0].keys };
+        var all = !!(cbAll && cbAll.value);
+        if (rbKeep.value) return { move: false, all: all };
+        return { move: true, src: anims[dd.selection ? dd.selection.index : 0].keys, all: all };
     }
 
     // keep a group's box where it is on screen while its settings / expressions change
@@ -1046,13 +1056,19 @@
     // pill's text pushes only the pills after it in its row.
     // one group per cluster of 2+ layers; a lone layer stays as it is
     function buildUnits(comp, cl, S, t) {
-        var units = [];
-        for (var i = 0; i < cl.length; i++) {
-            if (cl[i].length === 1) { units.push(cl[i][0]); continue; }
-            LAST_BG = null;
-            createGroup(comp, cl[i], S, t);
-            if (LAST_BG) units.push(LAST_BG);
-        }
+        var units = [], i, left = 0;
+        for (i = 0; i < cl.length; i++) if (cl[i].length > 1) left++;
+        ANIM_ALL = null; BATCH_CANCEL = false;
+        try {
+            for (i = 0; i < cl.length; i++) {
+                if (cl[i].length === 1) { units.push(cl[i][0]); continue; }
+                left--; BATCH_LEFT = left;
+                LAST_BG = null;
+                createGroup(comp, cl[i], S, t);
+                if (BATCH_CANCEL) break;
+                if (LAST_BG) units.push(LAST_BG);
+            }
+        } finally { ANIM_ALL = null; BATCH_LEFT = 0; }
         return units;
     }
     function nestGroups(S) {
@@ -1068,6 +1084,7 @@
             if (loose.length) { // pills that aren't groups yet: layers that overlap become one group
                 var made = buildUnits(comp, clusters(loose, t), S, t);
                 for (i = 0; i < made.length; i++) units.push(made[i]);
+                if (BATCH_CANCEL) return;
             }
             if (units.length < 2) {
                 alert("Select 2 or more pills (their shapes + texts) or auto layout groups to nest them in a master group.");
