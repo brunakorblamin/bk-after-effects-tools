@@ -844,6 +844,41 @@
         status("Merged " + src.length + " layers" + (alt ? "" : " \u00b7 originals hidden"));
     });
     // ---- Center in parent: the first selected layer is the reference, the rest get centred on it
+    // Auto Layout awareness: a pill's text/icon items follow their box, so the box is what moves
+    function alFx(L, name) { try { return L.property("ADBE Effect Parade").property(name); } catch (e) { return null; } }
+    function alIsBg(L) { return !!alFx(L, "AL Padding H"); }
+    function alIsItem(L) { return !!(alFx(L, "AL Item") || alFx(L, "AL Role")); }
+    function alUnit(L) { if (alIsBg(L)) return L; return (alIsItem(L) && L.parent && alIsBg(L.parent)) ? L.parent : L; }
+    function centreOf(c, L) { var b = boundsList(c, [L])[0]; return b ? [(b.left + b.right) / 2, (b.top + b.bottom) / 2] : null; }
+    // move L so its centre lands on want (comp space); checks the result and corrects; false if it can't move
+    function moveCentreTo(c, L, want, useX, useY) {
+        var T = c.time, nudge = (alIsItem(L) && L.parent && alIsBg(L.parent)) ? alFx(L, "AL Nudge") : null;
+        var gain = [1, 1];
+        for (var pass = 0; pass < 4; pass++) {
+            var cur = centreOf(c, L); if (!cur) return false;
+            var d = [useX ? want[0] - cur[0] : 0, useY ? want[1] - cur[1] : 0];
+            if (Math.abs(d[0]) < 0.3 && Math.abs(d[1]) < 0.3) return true;
+            var pd = compToParentDelta(L, d, T);
+            if (nudge) {                                   // nested pill: the master places it, AL Nudge offsets it
+                var p = nudge.property(1), v = p.value;
+                p.setValue([v[0] + pd[0] * gain[0], v[1] + pd[1] * gain[1]]);
+                var now = centreOf(c, L);
+                for (var ax = 0; ax < 2; ax++) {
+                    var moved = now[ax] - cur[ax];
+                    if (Math.abs(d[ax]) > 0.3 && Math.abs(moved) > 0.01) gain[ax] = gain[ax] * d[ax] / moved;
+                }
+            } else {
+                var before = cur;
+                shiftPosition(L, pd);
+                var after = centreOf(c, L);
+                if (Math.abs(after[0] - before[0]) < 0.01 && Math.abs(after[1] - before[1]) < 0.01) return false;   // an expression ignores the value
+            }
+        }
+        var fin = centreOf(c, L);
+        return fin && Math.abs((useX ? want[0] - fin[0] : 0)) < 1 && Math.abs((useY ? want[1] - fin[1] : 0)) < 1;
+    }
+
+    // ---- Center in parent: the first selected layer is the reference, the rest get centred on it
     function compToParentDelta(L, d, t) {
         var P = L.parent;
         if (!P) return d;
@@ -855,32 +890,29 @@
     }
     var centerInParent = tool("Center in Parent", function () {
         var c = getComp(); if (!c) return;
-        var sel = c.selectedLayers, k = kb(), t = c.time, ref, targets = [], i;
+        var sel = c.selectedLayers, k = kb(), ref, targets = [], i, j;
         if (sel.length === 1 && sel[0].parent) { ref = sel[0].parent; targets = [sel[0]]; }   // one layer: its own parent
         else {
             if (sel.length < 2) { alert("Select the reference layer first, then the layers to centre on it.\n(Or select one layer that has a parent.)"); return; }
-            ref = sel[0];
-            for (i = 1; i < sel.length; i++) targets.push(sel[i]);
+            ref = alUnit(sel[0]);
+            for (i = 1; i < sel.length; i++) {
+                var u = alUnit(sel[i]), dup = (u === ref);
+                for (j = 0; j < targets.length && !dup; j++) if (targets[j] === u) dup = true;
+                if (!dup) targets.push(u);
+            }
+            if (!targets.length) { alert("The layers you selected belong to the same group as the reference.\nSelect another layer or pill to centre on it."); return; }
         }
-        var rb = boundsList(c, [ref])[0];
-        if (!rb) { alert("Can't measure '" + ref.name + "' (cameras and lights have no size)."); return; }
-        var rc = [(rb.left + rb.right) / 2, (rb.top + rb.bottom) / 2];
-        var onlyX = k.shiftKey && !k.altKey, onlyY = k.altKey && !k.shiftKey, link = k.metaKey || k.ctrlKey, n = 0;
+        var rc = centreOf(c, ref);
+        if (!rc) { alert("Can't measure '" + ref.name + "' (cameras and lights have no size)."); return; }
+        var onlyX = k.shiftKey && !k.altKey, onlyY = k.altKey && !k.shiftKey, link = k.metaKey || k.ctrlKey, n = 0, stuck = [];
         for (i = 0; i < targets.length; i++) {
             var L = targets[i];
-            if (L === ref) continue;
-            var lb = boundsList(c, [L])[0];
-            if (!lb) continue;
-            var d = [onlyY ? 0 : rc[0] - (lb.left + lb.right) / 2, onlyX ? 0 : rc[1] - (lb.top + lb.bottom) / 2];
-            if (Math.abs(d[0]) > 1e-4 || Math.abs(d[1]) > 1e-4) {
-                var pd = compToParentDelta(L, d, t);
-                var cur = layerPos(L, t);
-                shiftPosition(L, cur.length > 2 ? [pd[0], pd[1], 0] : pd);
-            }
+            if (moveCentreTo(c, L, rc, !onlyY, !onlyX)) n++;
+            else stuck.push(L.name);
             if (link && L.parent !== ref) { try { L.parent = ref; } catch (e) {} }
-            n++;
         }
-        status("Centred " + n + " layer" + (n === 1 ? "" : "s") + " on " + ref.name);
+        if (stuck.length) alert("Couldn't move: " + stuck.join(", ") + "\nIts position is controlled by an expression (for example a chained Auto Layout group: use Unchain first).");
+        if (n) status("Centred " + n + " layer" + (n === 1 ? "" : "s") + " on " + ref.name);
     });
     var arrangeGrid = tool("Arrange in Grid", function () {
         var c = getComp(); if (!c) return;

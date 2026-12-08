@@ -7,7 +7,7 @@ window.BKMT_TIPS = {
     fixKeys:     ['Fix keys time', 'Snaps keyframes to whole frames: selected keys, the selected layers, or the whole comp if nothing is selected.', ''],
     explode:     ['Explode shapes', 'Splits a shape layer into one layer per group.', 'Alt: keep the source, or extract the selected groups together'],
     merge:       ['Merge shapes', 'Combines the selected shape layers (or selected groups) into one, in the same place, with the anchor point in the centre. The originals stay, hidden.', 'Alt: delete the originals instead'],
-    center:      ['Center in parent', 'Select the reference layer first, then the others: they move so their centre sits on its centre. One layer with a parent: centres it on its parent.', 'Shift: horizontal only \u00b7 Alt: vertical only \u00b7 Cmd: also parent them to it'],
+    center:      ['Center in parent', 'Select the reference layer first, then the others: they move so their centre sits on its centre. Auto Layout pills move as a whole. One layer with a parent: centres it on its parent.', 'Shift: horizontal only \u00b7 Alt: vertical only \u00b7 Cmd: also parent them to it'],
     grid:        ['Arrange in grid', 'Lays out the selected layers in an even grid.', ''],
     dupComp:     ['Duplicate precomp', 'Makes a real copy of the selected precomp (and its nested precomps), fixes comp("...") expressions and swaps the layer to the copy.', 'Alt: copy only in the Project \u00b7 Shift: don\u2019t copy nested precomps'],
     hidden:      ['Delete hidden layers', 'Removes every layer with the eye turned off. Mattes and parents are kept.', ''],
