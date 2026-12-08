@@ -138,3 +138,14 @@ body { padding: 0.6rem 0.6rem 1rem; }
 .rows-note { display: none; }
 #layoutNode.locked .rows-note { display: inline; }
 #layoutNode.locked .seg { opacity: .4; pointer-events: none; }
+
+/* ---------- item order ---------- */
+.order-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.order-row { display: flex; align-items: center; gap: 0.5rem; padding: 0.2rem 0.25rem 0.2rem 0.55rem; background: var(--surface); border-radius: 0.35rem; }
+.order-n { flex: none; width: 1.2rem; font-size: 0.85rem; color: var(--accent); font-variant-numeric: tabular-nums; }
+.order-name { flex: 1; min-width: 0; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.order-btn { flex: none; width: 2rem; height: 2rem; display: grid; place-items: center; border: 0; border-radius: 0.3rem; background: transparent; color: #bbb; padding: 0; }
+.order-btn:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+.order-btn:disabled { opacity: .25; }
+.order-btn svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#orderNode[hidden] { display: none; }

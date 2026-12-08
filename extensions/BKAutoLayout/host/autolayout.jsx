@@ -643,16 +643,22 @@
                 var g = groups[0];
                 upgradeV1(comp, g);
                 ensureBgEffects(g);
-                var vert = Math.round(fxVal(g, "AL Layout") || 1) === 2;
-                attachItems(comp, g, sortByAxis(loose, vert, t), maxItem(comp, g) + 1);
+                var lay = Math.round(fxVal(g, "AL Layout") || 1), vert = lay === 2;
+                if (lay === 3) attachItems(comp, g, sortByAxis(loose, false, t), maxItem(comp, g) + 1);   // master: new pills at the end
+                else {
+                    var all = sortByAxis(itemsInOrder(comp, g).concat(loose), vert, t);   // order = where everything sits on screen
+                    attachItems(comp, g, loose, maxItem(comp, g) + 1);
+                    for (i = 0; i < all.length; i++) setFx(all[i], "AL Item", i + 1);
+                }
                 err = writeExpressions(comp, g);
             } else {
                 lastPreset = null;
                 var cl = loose.length > 1 ? clusters(loose, t) : [loose];
                 if (cl.length <= 1) err = createGroup(comp, loose, S, t);
-                else { // separate pills: a group for each, then all of them in one master
+                else { // separate pills: a group for each (Nest groups in a master puts them in a master)
                     var units = buildUnits(comp, cl, S, t);
-                    if (units.length > 1 && !BATCH_CANCEL) err = nestUnits(comp, units, S, t) || err;
+                    for (i = 1; i <= comp.numLayers; i++) comp.layer(i).selected = false;
+                    for (i = 0; i < units.length; i++) units[i].selected = true;
                 }
                 if (lastPreset) showPreset(lastPreset);
             }
@@ -1414,6 +1420,34 @@
             return str({ ok: true, messages: MSG });
         } catch (e) { return str({ ok: false, messages: [e.toString()] }); }
     };
+
+    // a group's items in their layout order (AL Item number, then layer order)
+    function itemsInOrder(comp, bg) {
+        var kids = childrenOf(comp, bg);
+        kids.sort(function (a, b) { return ((fxVal(a, "AL Item") || 0) - (fxVal(b, "AL Item") || 0)) || (b.index - a.index); });
+        return kids;
+    }
+    $.global.BKAL_moveItem = function (json) {
+        try {
+            var c = activeComp(); if (!c) return str({ ok: false });
+            var a = eval("(" + json + ")"), L = c.layer(a.id), g = L ? groupOf(L) : null;
+            if (g === L) g = (L.parent && isBg(L.parent)) ? L.parent : null;   // a nested pill: its master
+            if (!g) return str({ ok: false });
+            var kids = itemsInOrder(c, g), i, k = -1;
+            for (i = 0; i < kids.length; i++) if (kids[i].index === L.index) k = i;
+            var j = k + a.dir;
+            if (k < 0 || j < 0 || j >= kids.length) return str({ ok: true });
+            app.beginUndoGroup("Auto Layout: reorder");
+            try {
+                var before = canMove(g) ? boxCenter(g, c.time) : null;
+                var tmp = kids[k]; kids[k] = kids[j]; kids[j] = tmp;
+                for (i = 0; i < kids.length; i++) setFx(kids[i], "AL Item", i + 1);
+                keepPlace(g, c.time, before);
+            } finally { app.endUndoGroup(); }
+            return str({ ok: true });
+        } catch (e) { return str({ ok: false, messages: [e.toString()] }); }
+    };
+
     // a pill inside a master is selected: select the master instead (to edit the space between pills)
     $.global.BKAL_selectMaster = function () {
         try {
@@ -1443,7 +1477,9 @@
                 var g0 = gs[0];
                 edit = { id: g0.index + ":" + g0.name, name: g0.name, count: gs.length, values: groupValues(g0),
                          master: Math.round(fxVal(g0, "AL Layout") || 1) === 3, nested: isNested(g0),
-                         masterName: isNested(g0) ? g0.parent.name : "", items: childrenOf(c, g0).length };
+                         masterName: isNested(g0) ? g0.parent.name : "", items: childrenOf(c, g0).length, list: [] };
+                var ord = itemsInOrder(c, g0);
+                for (var q = 0; q < ord.length; q++) edit.list.push({ id: ord[q].index, name: ord[q].name });
             }
             return str({ ok: true, comp: c.name, layers: sel.length, loose: loose, groups: out, edit: edit });
         } catch (e) {

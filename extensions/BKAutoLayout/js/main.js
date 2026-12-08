@@ -46,12 +46,13 @@
             var mode = window.__mockSel || 'loose';
             if (mode === 'pill') return JSON.stringify({ ok: true, comp: 'Chapter 01 - 01', layers: 1, loose: 0, groups: [{ name: 'Wishlist BG', items: 1, master: false, nested: true }],
                 edit: { id: '5:Wishlist BG', name: 'Wishlist BG', count: 1, master: false, nested: true, masterName: 'Auto Layout Master', items: 1,
-                        values: { layout: 1, alignH: 2, alignV: 2, padH: 40.2, padV: 29.3, gap: 8, radius: 999 } } });
+                        values: { layout: 1, alignH: 2, alignV: 2, padH: 40.2, padV: 29.3, gap: 8, radius: 999 }, list: [{ id: 3, name: 'Key Features:' }, { id: 2, name: 'Ellipse 1' }] } });
             if (mode === 'master') return JSON.stringify({ ok: true, comp: 'Chapter 01 - 01', layers: 1, loose: 0, groups: [{ name: 'Auto Layout Master', items: 9, master: true, nested: false }],
                 edit: { id: '9:Auto Layout Master', name: 'Auto Layout Master', count: 1, master: true, nested: false, masterName: '', items: 9,
                         values: { layout: 3, alignH: 1, alignV: 1, padH: 0, padV: 0, gap: 12, radius: 0, rowGap: 10 } } });
             return JSON.stringify({ ok: true, comp: 'Chapter 04 - 01', layers: 3, loose: 3, groups: [] });
         }
+        if (code.indexOf('BKAL_moveItem') === 0) return JSON.stringify({ ok: true });
         if (code.indexOf('BKAL_selectMaster') === 0) { window.__mockSel = 'master'; return JSON.stringify({ ok: true, name: 'Auto Layout Master' }); }
         return JSON.stringify({ ok: true, messages: ['Preview mode: open the panel inside After Effects to use it.'] });
     }
@@ -126,12 +127,51 @@
         $('rowGapCell').hidden = !m;
         $('gapLbl').textContent = m ? 'Gap between pills' : 'Gap between items';
         $('layoutNode').classList.toggle('locked', m);
+        paintOrder();
         var tag = $('editTag');
         if (EDIT) {
             tag.hidden = false;
             $('editName').textContent = (EDIT.master ? 'Master · ' : '') + EDIT.name + (EDIT.count > 1 ? ' + ' + (EDIT.count - 1) + ' more' : '');
             $('editMaster').hidden = !EDIT.nested;
         } else tag.hidden = true;
+    }
+    // the selected group's items in layout order, with up / down buttons
+    var ORDER_KEY = '';
+    function paintOrder() {
+        var list = (EDIT && EDIT.list) || [], node = $('orderNode');
+        node.hidden = list.length < 2;
+        var key = list.map(function (x) { return x.id + ':' + x.name; }).join('|');
+        if (key === ORDER_KEY) return;
+        ORDER_KEY = key;
+        var ol = $('orderList'); ol.innerHTML = '';
+        list.forEach(function (it, i) {
+            var li = document.createElement('li'); li.className = 'order-row';
+            var n = document.createElement('span'); n.className = 'order-n'; n.textContent = i + 1;
+            var nm = document.createElement('span'); nm.className = 'order-name'; nm.textContent = it.name; nm.title = it.name;
+            li.appendChild(n); li.appendChild(nm);
+            [[-1, 'Move earlier', 'M6 14l6-6 6 6'], [1, 'Move later', 'M6 10l6 6 6-6']].forEach(function (d) {
+                var b = document.createElement('button'); b.type = 'button'; b.className = 'order-btn';
+                b.setAttribute('aria-label', d[1] + ': ' + it.name); b.title = d[1];
+                b.disabled = (d[0] < 0 && i === 0) || (d[0] > 0 && i === list.length - 1);
+                b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d[2] + '"/></svg>';
+                b.addEventListener('click', function () { moveItem(it.id, d[0]); });
+                li.appendChild(b);
+            });
+            ol.appendChild(li);
+        });
+    }
+    function moveItem(id, dir) {
+        if (busy || !EDIT) return;
+        var list = EDIT.list, k = -1;
+        for (var i = 0; i < list.length; i++) if (list[i].id === id) k = i;
+        var j = k + dir;
+        if (k < 0 || j < 0 || j >= list.length) return;
+        var t = list[k]; list[k] = list[j]; list[j] = t;      // show the new order right away
+        paintOrder();
+        jsxJSON('BKAL_moveItem(' + arg({ id: id, dir: dir }) + ')').then(function (r) {
+            if (r && r.messages && r.messages.length) toast(r.messages.join('\n'), false);
+            refreshInfo();
+        });
     }
     $('saveDefault').addEventListener('click', function () {
         if (!EDIT) { toast('Select a group: its spacing and alignment become the default for new groups.', false); return; }
