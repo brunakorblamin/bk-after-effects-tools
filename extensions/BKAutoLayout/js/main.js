@@ -133,6 +133,13 @@
             $('editMaster').hidden = !EDIT.nested;
         } else tag.hidden = true;
     }
+    $('saveDefault').addEventListener('click', function () {
+        if (!EDIT) { toast('Select a group: its spacing and alignment become the default for new groups.', false); return; }
+        ['padH', 'padV', 'gap', 'radius', 'alignH', 'alignV'].forEach(function (k) { if (EDIT.values[k] !== undefined) S[k] = EDIT.values[k]; });
+        if (!EDIT.master && EDIT.values.layout) S.layout = EDIT.values.layout;
+        save();
+        toast('Saved as default for new groups', true);
+    });
     $('editMaster').addEventListener('click', function () {
         jsxJSON('BKAL_selectMaster()').then(function () { refreshInfo(); });
     });

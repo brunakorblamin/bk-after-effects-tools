@@ -911,14 +911,22 @@
     }
 
     // keep a group's box where it is on screen while its settings / expressions change
-    function boxCenter(bg, t) { var b = compBounds(bg, t); return [(b.l + b.r) / 2, (b.t + b.b) / 2]; }
+    // the point that stays put while a group's size changes: the side its alignment points to
+    // (Left/Top master: its top-left corner; centred pill: its centre)
+    function boxRefAt(bg, t, h, v) {
+        var b = compBounds(bg, t);
+        return [h === 1 ? b.l : (h === 3 ? b.r : (b.l + b.r) / 2), v === 1 ? b.t : (v === 3 ? b.b : (b.t + b.b) / 2), h, v];
+    }
+    function boxCenter(bg, t) {
+        return boxRefAt(bg, t, Math.round(fxVal(bg, "AL Align H") || 2), Math.round(fxVal(bg, "AL Align V") || 2));
+    }
     function canMove(bg) {
         var prev = fxVal(bg, "AL Previous");
         return !bg.parent && bg.transform.position.numKeys === 0 && !prev;
     }
     function keepPlace(bg, t, before) {
         if (!before || !canMove(bg)) return;
-        var after = boxCenter(bg, t), dx = before[0] - after[0], dy = before[1] - after[1];
+        var after = before.length > 2 ? boxRefAt(bg, t, before[2], before[3]) : boxCenter(bg, t), dx = before[0] - after[0], dy = before[1] - after[1];
         if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return;
         var v = bg.transform.position.value.slice(0);
         v[0] += dx; v[1] += dy;
