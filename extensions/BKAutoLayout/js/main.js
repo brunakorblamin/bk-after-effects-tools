@@ -46,10 +46,10 @@
             var mode = window.__mockSel || 'loose';
             if (mode === 'pill') return JSON.stringify({ ok: true, comp: 'Chapter 01 - 01', layers: 1, loose: 0, groups: [{ name: 'Wishlist BG', items: 1, master: false, nested: true }],
                 edit: { id: '5:Wishlist BG', name: 'Wishlist BG', count: 1, master: false, nested: true, masterName: 'Auto Layout Master', items: 1,
-                        values: { layout: 1, alignH: 2, alignV: 2, padH: 40.2, padV: 29.3, gap: 8, radius: 999 }, list: [{ id: 3, name: 'Key Features:' }, { id: 2, name: 'Ellipse 1' }] } });
+                        values: { layout: 1, alignH: 2, alignV: 2, padH: 40.2, padV: 29.3, gap: 8, radius: 999 }, list: [{ id: 3, name: 'Key Features:', text: '' }, { id: 2, name: 'Ellipse 1', text: '' }] } });
             if (mode === 'master') return JSON.stringify({ ok: true, comp: 'Chapter 01 - 01', layers: 1, loose: 0, groups: [{ name: 'Auto Layout Master', items: 9, master: true, nested: false }],
                 edit: { id: '9:Auto Layout Master', name: 'Auto Layout Master', count: 1, master: true, nested: false, masterName: '', items: 9,
-                        values: { layout: 3, alignH: 1, alignV: 1, padH: 0, padV: 0, gap: 12, radius: 0, rowGap: 10 }, list: [{ id: 20, name: 'Key Features:' }, { id: 18, name: 'Contextual Ads' }, { id: 16, name: 'Proprietary data through RealAssist' }, { id: 14, name: 'Shoppable imagery' }, { id: 12, name: 'Next-gen visualization' }] } });
+                        values: { layout: 3, alignH: 1, alignV: 1, padH: 0, padV: 0, gap: 12, radius: 0, rowGap: 10 }, list: [{ id: 20, name: 'Frame 2147222029 2', text: 'Key Features:' }, { id: 18, name: 'Frame 2147222030', text: 'Contextual Ads' }, { id: 16, name: 'Frame 2147222031', text: 'Proprietary data through RealAssist' }, { id: 14, name: 'Circle badge', text: '' }, { id: 12, name: 'Frame 2147222033', text: 'Next-gen visualization' }] } });
             return JSON.stringify({ ok: true, comp: 'Chapter 04 - 01', layers: 3, loose: 3, groups: [] });
         }
         if (code.indexOf('BKAL_moveItem') === 0) return JSON.stringify({ ok: true });
@@ -141,14 +141,15 @@
         var list = (EDIT && EDIT.list) || [], node = $('orderNode');
         node.hidden = list.length < 2;
         $('orderHint').textContent = (EDIT && EDIT.master) ? 'pills, reading order' : 'first \u2192 last';
-        var key = list.map(function (x) { return x.id + ':' + x.name; }).join('|');
+        var key = list.map(function (x) { return x.id + ':' + x.name + ':' + (x.text || ''); }).join('|');
         if (key === ORDER_KEY) return;
         ORDER_KEY = key;
         var ol = $('orderList'); ol.innerHTML = '';
         list.forEach(function (it, i) {
             var li = document.createElement('li'); li.className = 'order-row';
             var n = document.createElement('span'); n.className = 'order-n'; n.textContent = i + 1;
-            var nm = document.createElement('span'); nm.className = 'order-name'; nm.textContent = it.name; nm.title = it.name;
+            var nm = document.createElement('span'); nm.className = 'order-name'; nm.textContent = it.name; nm.title = it.name + (it.text ? ' \u00b7 ' + it.text : '');
+            if (it.text) { var sub = document.createElement('em'); sub.className = 'order-sub'; sub.textContent = it.text; nm.appendChild(sub); }
             li.appendChild(n); li.appendChild(nm);
             [[-1, 'Move earlier', 'M6 14l6-6 6 6'], [1, 'Move later', 'M6 10l6 6 6-6']].forEach(function (d) {
                 var b = document.createElement('button'); b.type = 'button'; b.className = 'order-btn';
@@ -240,6 +241,11 @@
             if (!i.comp) { heroTitle.textContent = 'Make group'; heroSub.textContent = 'Open a composition'; return; }
             var g = i.groups || [], loose = i.loose || 0;
             if (!i.layers) { heroTitle.textContent = 'Make group'; heroSub.textContent = 'Select layers to group'; }
+            else if (g.filter(function (x) { return x.master; }).length === 1 && (loose || g.filter(function (x) { return !x.master && !x.nested; }).length)) {
+                var mm = g.filter(function (x) { return x.master; })[0], add = loose + g.filter(function (x) { return !x.master && !x.nested; }).length;
+                heroTitle.textContent = 'Add to master';
+                heroSub.textContent = plural(add, loose ? 'layer' : 'pill') + ' \u2192 ' + mm.name;
+            }
             else if (g.length && !loose) {
                 heroTitle.textContent = g.length === 1 ? 'Update group' : 'Update groups';
                 heroSub.textContent = g.length === 1 ? (g[0].master ? 'Master \u00b7 ' : '') + g[0].name + ' \u00b7 ' + plural(g[0].items, 'item') : plural(g.length, 'group') + ' selected';

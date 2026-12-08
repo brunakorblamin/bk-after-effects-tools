@@ -626,7 +626,24 @@
         var groups = uniqueGroups(sel), loose = [];
         for (i = 0; i < sel.length; i++) if (!groupOf(sel[i])) loose.push(sel[i]);
 
-        if (groups.length > 1 && loose.length) { alert("To add layers, select only ONE existing group plus the new layers."); return; }
+        // a master + other groups and/or layers: everything goes into that master
+        var mList = [], others = [];
+        for (i = 0; i < groups.length; i++) {
+            if (Math.round(fxVal(groups[i], "AL Layout") || 1) === 3 && !isNested(groups[i])) mList.push(groups[i]); else others.push(groups[i]);
+        }
+        if (mList.length === 1 && (others.length || loose.length)) {
+            var nestedInIt = true;
+            for (i = 0; i < others.length; i++) if (!(others[i].parent === mList[0])) nestedInIt = false;
+            if (!(nestedInIt && !loose.length)) {   // (only its own pills selected = just update it, below)
+                app.beginUndoGroup("Auto Layout: add to master");
+                var e2 = "";
+                try { e2 = addToMaster(comp, mList[0], others.concat(buildUnits(comp, loose.length > 1 ? clusters(loose, t) : (loose.length ? [loose] : []), S, t)), t); }
+                finally { app.endUndoGroup(); }
+                if (e2) alert("Done, but an expression reported:\n" + e2);
+                return;
+            }
+        }
+        if (groups.length > 1 && loose.length) { alert("To add layers, select only ONE existing group plus the new layers.\nTo add to a master, select the master plus the new layers or pills."); return; }
 
         app.beginUndoGroup("Auto Layout");
         var err = "";
@@ -644,7 +661,7 @@
                 upgradeV1(comp, g);
                 ensureBgEffects(g);
                 var lay = Math.round(fxVal(g, "AL Layout") || 1), vert = lay === 2;
-                if (lay === 3) attachItems(comp, g, sortByAxis(loose, false, t), maxItem(comp, g) + 1);   // master: new pills at the end
+                if (lay === 3) addToMaster(comp, g, buildUnits(comp, clusters(loose, t), S, t), t);   // master: loose layers become pills, at the end
                 else {
                     var all = sortByAxis(itemsInOrder(comp, g).concat(loose), vert, t);   // order = where everything sits on screen
                     attachItems(comp, g, loose, maxItem(comp, g) + 1);
@@ -1076,6 +1093,25 @@
     // Select 2+ groups (e.g. pills) - or the pills' shapes + texts. A master group is made around
     // them in Rows layout, keeping the current rows, gap and row spacing exactly. Changing a
     // pill's text pushes only the pills after it in its row.
+    // put groups (or single layers) into an existing master, after its last pill
+    function addToMaster(comp, m, units, t) {
+        var add = [], i;
+        for (i = 0; i < units.length; i++) if (units[i] && units[i] !== m && !(units[i].parent && units[i].parent === m && isItem(units[i]))) add.push(units[i]);
+        if (!add.length) return "";
+        for (i = 0; i < add.length; i++) setFx(add[i], "AL Previous", 0);   // they no longer chain on their own
+        attachItems(comp, m, add, maxItem(comp, m) + 1);
+        var lowest = m;                                                       // the master stays under every pill
+        for (i = 0; i < add.length; i++) {
+            if (add[i].index > lowest.index) lowest = add[i];
+            var kk = childrenOf(comp, add[i]);
+            for (var j = 0; j < kk.length; j++) if (kk[j].index > lowest.index) lowest = kk[j];
+        }
+        if (lowest !== m) m.moveAfter(lowest);
+        var err = writeExpressions(comp, m);
+        for (i = 1; i <= comp.numLayers; i++) comp.layer(i).selected = false;
+        m.selected = true;
+        return err;
+    }
     // one group per cluster of 2+ layers; a lone layer stays as it is
     function buildUnits(comp, cl, S, t) {
         var units = [], i, left = 0;
@@ -1108,8 +1144,14 @@
                 for (i = 0; i < made.length; i++) units.push(made[i]);
                 if (BATCH_CANCEL) return;
             }
+            var masters = [];
+            for (i = 0; i < gs.length; i++) if (Math.round(fxVal(gs[i], "AL Layout") || 1) === 3 && !isNested(gs[i])) masters.push(gs[i]);
+            if (masters.length === 1) { // an existing master is selected: the rest goes into it
+                err = addToMaster(comp, masters[0], units, t);
+                return;
+            }
             if (units.length < 2) {
-                alert("Select 2 or more pills (their shapes + texts) or auto layout groups to nest them in a master group.");
+                alert("Select 2 or more pills (their shapes + texts) or auto layout groups to nest them in a master group.\nTo add to an existing master, select the master plus the new pills.");
                 return;
             }
             err = nestUnits(comp, units, S, t);
@@ -1334,7 +1376,13 @@
         if (!loose.length) return out;
         var cl;
         if (action === "make") {
-            if (uniqueGroups(sel).length) return out;               // adding to a group / repairing: no question
+            var gsel = uniqueGroups(sel);
+            if (gsel.length) {
+                if (gsel.length !== 1 || Math.round(fxVal(gsel[0], "AL Layout") || 1) !== 3) return out;   // adding to a group / repairing: no question
+                cl = clusters(loose, t);                                                                    // adding pills to a master
+                for (i = 0; i < cl.length; i++) { if (cl[i].length < 2) continue; var gm = planGroup(cl[i], S, t); if (gm) out.push(gm); }
+                return out;
+            }
             cl = loose.length > 1 ? clusters(loose, t) : [loose];
             if (cl.length === 1) { var one = planGroup(loose, S, t); return one ? [one] : out; }
         } else cl = clusters(loose, t);
@@ -1497,7 +1545,10 @@
                          master: Math.round(fxVal(g0, "AL Layout") || 1) === 3, nested: isNested(g0),
                          masterName: isNested(g0) ? g0.parent.name : "", items: childrenOf(c, g0).length, list: [] };
                 var ord = itemsInOrder(c, g0);
-                for (var q = 0; q < ord.length; q++) edit.list.push({ id: ord[q].index, name: itemLabel(c, ord[q]) });
+                for (var q = 0; q < ord.length; q++) {
+                    var lab = itemLabel(c, ord[q]);
+                    edit.list.push({ id: ord[q].index, name: ord[q].name, text: (lab !== ord[q].name && !(ord[q] instanceof TextLayer)) ? lab : "" });
+                }
             }
             return str({ ok: true, comp: c.name, layers: sel.length, loose: loose, groups: out, edit: edit });
         } catch (e) {
