@@ -811,7 +811,7 @@
         try {
             if (p.dimensionsSeparated && (L.transform.xPosition.numKeys || L.transform.yPosition.numKeys)) p.dimensionsSeparated = false;
         } catch (e) { }
-        if (p.dimensionsSeparated || p.numKeys < 2) return null;   // 1 key holds one value: not an animation
+        if (p.dimensionsSeparated || p.numKeys === 0) return null;
         var ref = p.valueAtTime(t, true), out = [];
         for (var k = 1; k <= p.numKeys; k++) {
             var v = p.keyValue(k), d = [];
@@ -1307,11 +1307,11 @@
         for (i = 0; i < layers.length; i++) {
             if (layers[i] === bg) continue;
             var n = keyCount(layers[i]);
-            if (n >= 2) out.push({ name: layers[i].name, keys: n });
+            if (n >= 1) out.push({ name: layers[i].name, keys: n });
         }
         if (!out.length) return null;
         var bgN = bg ? keyCount(bg) : 0;
-        return { label: bg ? bg.name : layers[0].name, layers: out, bgKeys: bgN >= 2, bgName: bg ? bg.name : "" };
+        return { label: bg ? bg.name : layers[0].name, layers: out, bgKeys: bgN >= 1, bgName: bg ? bg.name : "" };
     }
     function planFor(action, S) {
         var comp = activeComp(); if (!comp) return [];

@@ -191,7 +191,7 @@
                 g.layers.forEach(function (L) {
                     var c = document.createElement('span'); c.className = 'dlg-chip';
                     var d = document.createElement('i'), n = document.createElement('span'), k = document.createElement('em');
-                    n.textContent = L.name; k.textContent = L.keys + ' keys';
+                    n.textContent = L.name; k.textContent = L.keys + (L.keys === 1 ? ' key' : ' keys');
                     c.appendChild(d); c.appendChild(n); c.appendChild(k); chips.appendChild(c);
                 });
                 $('dlgBgNote').hidden = !g.bgKeys;
