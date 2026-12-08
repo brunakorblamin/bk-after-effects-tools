@@ -124,7 +124,7 @@
         paintAlign();
         var m = !!(EDIT && EDIT.master);
         $('rowGapCell').hidden = !m;
-        $('gapLbl').textContent = m ? 'Gap between pills' : 'Gap';
+        $('gapLbl').textContent = m ? 'Gap between pills' : 'Gap between items';
         $('layoutNode').classList.toggle('locked', m);
         var tag = $('editTag');
         if (EDIT) {
