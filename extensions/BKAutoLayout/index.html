@@ -22,10 +22,11 @@
       <div id="layoutNode" class="node">
         <span class="mark circle on"></span>
         <div class="node-body">
-          <label class="lbl">Layout <em class="rows-note">master: Rows</em></label>
+          <label class="lbl">Layout</label>
           <div class="seg" data-key="layout">
-            <button data-v="1">Horizontal</button>
-            <button data-v="2">Vertical</button>
+            <button data-v="1" title="Items side by side in one line">Horizontal</button>
+            <button data-v="2" title="Items stacked in one column">Vertical</button>
+            <button data-v="3" title="Both: items side by side, wrapping into new rows (like Figma's Wrap)">Wrap</button>
           </div>
         </div>
       </div>
@@ -58,7 +59,8 @@
             <div class="cell"><span class="unit">Padding V</span><input id="padV" class="field num" type="number" step="1"></div>
             <div class="cell"><span id="gapLbl" class="unit" title="Space between the things inside one group or pill (text, icon...). The space between pills is set on the master group.">Gap between items</span><input id="gap" class="field num" type="number" step="1"></div>
             <div class="cell"><span class="unit">Radius</span><input id="radius" class="field num" type="number" step="1" title="999 = pill"></div>
-            <div id="rowGapCell" class="cell" hidden><span class="unit" title="Space between the rows of pills">Row gap</span><input id="rowGap" class="field num" type="number" step="1"></div>
+            <div id="rowGapCell" class="cell" hidden><span class="unit" title="Space between the rows">Row gap</span><input id="rowGap" class="field num" type="number" step="1"></div>
+            <div id="wrapCell" class="cell" hidden><span class="unit" title="Width where items move to the next row. 0 = rows break only where you set them (like a master).">Wrap at</span><input id="wrapW" class="field num" type="number" step="1" min="0"></div>
           </div>
         </div>
       </div>

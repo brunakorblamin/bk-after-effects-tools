@@ -424,7 +424,13 @@
         setFx(bg, "AL Direction", 1);
     }
     function applySettingsTo(bg, S) {
-        if (Math.round(fxVal(bg, "AL Layout") || 1) !== 3) setFx(bg, "AL Layout", S.layout);   // a master stays in Rows
+        if (Math.round(fxVal(bg, "AL Layout") || 1) !== 3) {   // a master stays in Rows
+            if (S.layout === 3) {
+                setLayoutWrap(bg);
+                if (S.rowGap !== undefined) setFx(bg, "AL Row Gap", S.rowGap);
+                if (S.wrapW !== undefined) setFx(bg, "AL Wrap Width", S.wrapW);
+            } else setFx(bg, "AL Layout", S.layout);
+        }
         setFx(bg, "AL Align H", S.alignH);
         setFx(bg, "AL Align V", S.alignV);
         setFx(bg, "AL Padding H", S.padH);
@@ -1523,11 +1529,20 @@
 
     // ---------------------------------------------------------------- live editing from the panel
     var LIVE = { layout: "AL Layout", alignH: "AL Align H", alignV: "AL Align V", padH: "AL Padding H", padV: "AL Padding V",
-                 gap: "AL Gap", radius: "AL Radius", rowGap: "AL Row Gap" };
+                 gap: "AL Gap", radius: "AL Radius", rowGap: "AL Row Gap", wrapW: "AL Wrap Width" };
     function groupValues(bg) {
         var v = {};
         for (var k in LIVE) if (LIVE.hasOwnProperty(k)) { var x = fxVal(bg, LIVE[k]); if (x !== null) v[k] = Math.round(x * 100) / 100; }
         return v;
+    }
+    // the Layout menu of groups made before 'Rows' existed has 2 entries: give it the third one, then pick it
+    function setLayoutWrap(g) {
+        if (getFx(g, "AL Row Gap") === null) { ensureFx(g, "ADBE Slider Control", "AL Row Gap"); setFx(g, "AL Row Gap", 12); }
+        if (getFx(g, "AL Wrap Width") === null) { ensureFx(g, "ADBE Slider Control", "AL Wrap Width"); setFx(g, "AL Wrap Width", 0); }
+        try { setFx(g, "AL Layout", 3); } catch (e) { }
+        if (Math.round(fxVal(g, "AL Layout") || 1) === 3) return;
+        try { getFx(g, "AL Layout").property(1).setPropertyParameters(["Horizontal", "Vertical", "Rows"]); } catch (e2) { }
+        try { setFx(g, "AL Layout", 3); } catch (e3) { }
     }
     $.global.BKAL_set = function (json) {
         MSG = [];
@@ -1539,8 +1554,16 @@
             try {
                 for (var i = 0; i < gs.length; i++) {
                     var g = gs[i], isMaster = Math.round(fxVal(g, "AL Layout") || 1) === 3;
-                    if (a.key === "layout" && isMaster) continue;                 // a master stays in Rows
-                    if (a.key === "rowGap" && !getFx(g, "AL Row Gap")) continue;
+                    if ((a.key === "rowGap" || a.key === "wrapW") && !getFx(g, LIVE[a.key])) {   // older groups: add the wrap controls
+                        ensureFx(g, "ADBE Slider Control", LIVE[a.key]); setFx(g, LIVE[a.key], a.key === "rowGap" ? 12 : 0);
+                    }
+                    if (a.key === "layout" && a.value === 3) {
+                        setLayoutWrap(g);
+                        if (!isMaster && !(fxVal(g, "AL Wrap Width") > 0)) {     // a group starts wrapping at its current width
+                            var cw0 = g.sourceRectAtTime(t, false).width;
+                            if (cw0 > 1) setFx(g, "AL Wrap Width", Math.round(cw0));
+                        }
+                    }
                     if (a.key === "alignH" || a.key === "alignV") {
                         // alignment also picks which side of the box sits on the layer's position:
                         // offset the box by exactly that much (AL Origin), so the group doesn't move
