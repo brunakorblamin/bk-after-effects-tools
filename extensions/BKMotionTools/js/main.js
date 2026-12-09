@@ -118,8 +118,14 @@
         });
     }
     window.addEventListener('focus', refreshInfo);
-    document.addEventListener('mouseenter', refreshInfo);
-    setInterval(refreshInfo, 1500);
+    // refresh only while the mouse is over the panel: a timer would run scripts while you type
+    // in the comp, and After Effects then moves the text cursor
+    var lastHover = 0;
+    document.addEventListener('mousemove', function () {
+        var now = Date.now();
+        if (now - lastHover > 1200) { lastHover = now; refreshInfo(); }
+    });
+    document.documentElement.addEventListener('mouseenter', refreshInfo);
 
     // ------------------------------------------------------------------ my tools
     function loadCustom() {

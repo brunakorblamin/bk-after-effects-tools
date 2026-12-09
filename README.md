@@ -20,7 +20,7 @@ Each tool is a separate download. Get the one you want from the **[Releases page
 |---|---|
 | BK Motion Tools | `BKMotionTools-v2.0.0.zip` |
 | BK Auto Layout | `BKAutoLayout-v2.0.0.zip` |
-| BK Render | `BKRender-v1.5.0.zip` (also needs FFmpeg, see below) |
+| BK Render | `BKRender-v1.5.1.zip` (also needs FFmpeg, see below) |
 
 (Or click the green **Code** button → **Download ZIP** to get everything at once.)
 

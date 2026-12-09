@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ExtensionManifest Version="7.0" ExtensionBundleId="com.brunakorb.bkrender" ExtensionBundleVersion="1.5.0"
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.brunakorb.bkrender" ExtensionBundleVersion="1.5.1"
     ExtensionBundleName="BK Render" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ExtensionList>
-    <Extension Id="com.brunakorb.bkrender.panel" Version="1.5.0"/>
+    <Extension Id="com.brunakorb.bkrender.panel" Version="1.5.1"/>
   </ExtensionList>
   <ExecutionEnvironment>
     <HostList>

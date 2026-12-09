@@ -313,8 +313,14 @@
     }
     function anyLivePending() { for (var k in liveT) if (liveT[k]) return document.activeElement && NUMS.indexOf(document.activeElement.id) >= 0; return false; }
     window.addEventListener('focus', refreshInfo);
-    document.addEventListener('mouseenter', refreshInfo);
-    setInterval(refreshInfo, 2000);
+    // refresh only while the mouse is over the panel: a timer would run scripts while you type
+    // in the comp, and After Effects then moves the text cursor
+    var lastHover = 0;
+    document.addEventListener('mousemove', function () {
+        var now = Date.now();
+        if (now - lastHover > 1200) { lastHover = now; refreshInfo(); }
+    });
+    document.documentElement.addEventListener('mouseenter', refreshInfo);
 
     // ------------------------------------------------------------------ run an action
     var busy = false;
