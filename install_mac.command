@@ -1,7 +1,7 @@
 #!/bin/bash
 # BK After Effects Tools - installer for macOS
 # Double-click this file (or run:  bash install_mac.command). Quit After Effects first.
-# Install only some tools:  bash install_mac.command BKMotionTools BKAutoLayout
+# Install only some tools:  bash install_mac.command BKToolkit BKAutoLayout
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SRC="$HERE/extensions"
@@ -20,6 +20,8 @@ echo ""
 for t in "${TOOLS[@]}"; do
   if [ ! -d "$SRC/$t" ]; then echo "  skipped $t (not found)"; continue; fi
   rm -rf "$DEST/$t"
+  # BK Toolkit used to be called BK Motion Tools: remove the old copy so they don't clash
+  if [ "$t" = "BKToolkit" ]; then rm -rf "$DEST/BKMotionTools"; fi
   cp -R "$SRC/$t" "$DEST/$t"
   xattr -dr com.apple.quarantine "$DEST/$t" 2>/dev/null || true
   echo "  installed $t"

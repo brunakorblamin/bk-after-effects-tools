@@ -2,12 +2,12 @@
 
 ![BK After Effects Tools](docs/bk-tools-cover.png)
 
-Free panels for Adobe After Effects by **Bruna Korb Lamin**: a motion toolkit, Figma-style auto layout and a one-click renderer.
+Free panels for Adobe After Effects by **Bruna Korb Lamin**: BK Toolkit (a motion toolkit), Figma-style auto layout and a one-click renderer.
 They share one dark, compact design, scale with the panel width, and every button explains itself on hover.
 
-| BK Motion Tools | BK Auto Layout | BK Render |
+| BK Toolkit | BK Auto Layout | BK Render |
 |:-:|:-:|:-:|
-| ![BK Motion Tools](docs/bk-motion-tools.png) | ![BK Auto Layout](docs/bk-auto-layout.png) | ![BK Render](docs/bk-render.png) |
+| ![BK Toolkit](docs/bk-toolkit.png) | ![BK Auto Layout](docs/bk-auto-layout.png) | ![BK Render](docs/bk-render.png) |
 
 ## Requirements
 
@@ -20,7 +20,7 @@ Each tool is a separate download. Get the one you want from the **[Releases page
 
 | Tool | Download |
 |---|---|
-| BK Motion Tools | `BKMotionTools-v2.0.0.zip` |
+| BK Toolkit | `BKToolkit-v2.0.0.zip` |
 | BK Auto Layout | `BKAutoLayout-v2.0.0.zip` |
 | BK Render | `BKRender-v1.5.1.zip` (also needs FFmpeg, see below) |
 
@@ -39,7 +39,7 @@ Each tool is a separate download. Get the one you want from the **[Releases page
 4. Open After Effects → **Window → Extensions** → pick the tool.
 
 From the full download, you can install just one tool by naming it:
-`bash install_mac.command BKMotionTools` or `install_windows.bat BKAutoLayout`.
+`bash install_mac.command BKToolkit` or `install_windows.bat BKAutoLayout`.
 
 The installer copies the panels to your user extensions folder and turns on Adobe's setting for unsigned extensions (`PlayerDebugMode`), which every free, unsigned CEP panel needs.
 
@@ -53,9 +53,11 @@ The installer copies the panels to your user extensions folder and turns on Adob
 **Manual install:** copy the folders inside `extensions/` into the folder above, then set `PlayerDebugMode` to `1` for `CSXS.9` to `CSXS.13`
 (macOS: `defaults write com.adobe.CSXS.12 PlayerDebugMode 1`; Windows: registry `HKEY_CURRENT_USER\Software\Adobe\CSXS.12`).
 
-## BK Motion Tools
+## BK Toolkit
 
-![BK Motion Tools](docs/bk-motion-tools-cover.png)
+![BK Toolkit](docs/bk-toolkit-cover.png)
+
+*Formerly **BK Motion Tools**. The installer replaces the old version automatically, and your settings and "My tools" buttons carry over.*
 
 A motion toolkit in one panel. Hover any button to see what it does and which modifier keys (Shift / Alt / Cmd) change it.
 

@@ -1,4 +1,4 @@
-/*  BK Motion Tools - hover explanations: [name, what it does, modifier keys]  */
+/*  BK Toolkit - hover explanations: [name, what it does, modifier keys]  */
 window.BKMT_TIPS = {
     fill:        ['Fill', 'Adds the Fill effect to the selected layers.', ''],
     wiggle:      ['Wiggle', 'Adds a wiggle expression with Frequency and Amount sliders to the selected properties (or Position).', ''],

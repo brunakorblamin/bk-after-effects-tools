@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ExtensionManifest Version="7.0" ExtensionBundleId="com.brunakorb.bkmotiontools" ExtensionBundleVersion="2.0.0"
-    ExtensionBundleName="BK Motion Tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    ExtensionBundleName="BK Toolkit" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ExtensionList>
     <Extension Id="com.brunakorb.bkmotiontools.panel" Version="2.0.0"/>
   </ExtensionList>
@@ -27,7 +27,7 @@
         </Lifecycle>
         <UI>
           <Type>Panel</Type>
-          <Menu>BK Motion Tools</Menu>
+          <Menu>BK Toolkit</Menu>
           <Geometry>
             <Size><Height>820</Height><Width>320</Width></Size>
             <MinSize><Height>240</Height><Width>200</Width></MinSize>

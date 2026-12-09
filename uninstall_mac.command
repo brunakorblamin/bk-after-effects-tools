@@ -10,6 +10,8 @@ for d in "$HERE"/extensions/*/; do
     echo "  $t is also in /Library/Application Support/Adobe/CEP/extensions (delete it there by hand)"
   fi
 done
+# BK Toolkit used to be called BK Motion Tools
+if [ -d "$DEST/BKMotionTools" ]; then rm -rf "$DEST/BKMotionTools"; echo "  removed BKMotionTools (old name of BK Toolkit)"; fi
 echo ""
 echo "Done. Restart After Effects."
 read -n 1 -s -r -p "Press any key to close"

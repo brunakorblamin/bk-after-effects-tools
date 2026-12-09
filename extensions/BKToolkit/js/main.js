@@ -1,4 +1,4 @@
-/*  BK Motion Tools - panel logic (UI only; the tools live in host/motiontools.jsx)  */
+/*  BK Toolkit - panel logic (UI only; the tools live in host/motiontools.jsx)  */
 (function () {
     'use strict';
 

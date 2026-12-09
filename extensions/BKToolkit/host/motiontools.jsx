@@ -1,11 +1,11 @@
 /*
-    BK Motion Tools  v2.0  (host for the BK Motion Tools panel)
+    BK Toolkit  v2.0  (host for the BK Toolkit panel; formerly BK Motion Tools)
     A custom, fully editable motion toolkit panel for After Effects.
 
     INSTALL
       Mac:  /Applications/Adobe After Effects <version>/Scripts/ScriptUI Panels/
       Win:  C:\Program Files\Adobe\Adobe After Effects <version>\Support Files\Scripts\ScriptUI Panels\
-      Restart AE, then open it from the Window menu > BK_MotionTools.jsx
+      Restart AE, then open it from the Window > Extensions > BK Toolkit
       For GIF export also enable: Settings > Scripting & Expressions >
       "Allow Scripts to Write Files and Access Network" (and install ffmpeg).
 
@@ -21,7 +21,7 @@
 
 (function BKMotionToolsHost() {
 
-    var SCRIPT_NAME = "BK Motion Tools";
+    var SCRIPT_NAME = "BK Toolkit";
     var SETTINGS = "BKMotionTools";
     var TILE = 52;          // main tile size (px)
 
@@ -1192,7 +1192,7 @@
             alert("Install ffmpeg on Windows:\n1) Open PowerShell and run:  winget install Gyan.FFmpeg\n2) Restart After Effects\nOr download it from gyan.dev and point to ffmpeg.exe in GIF settings (gear).");
             return null;
         }
-        if (!confirm("ffmpeg wasn't found on this Mac.\n\nDownload it now (about 30-80 MB) into the BK Motion Tools folder?\nAfter Effects will freeze for a moment while it downloads.")) return null;
+        if (!confirm("ffmpeg wasn't found on this Mac.\n\nDownload it now (about 30-80 MB) into the BK Toolkit folder?\nAfter Effects will freeze for a moment while it downloads.")) return null;
         var dir = new Folder(Folder.userData.fsName + "/BKMotionTools"); dir.create();
         var arch = trim(system.callSystem("uname -m"));
         var url = arch === "arm64" ? "https://ffmpeg.martin-riedl.de/redirect/latest/macos/arm64/release/ffmpeg.zip"

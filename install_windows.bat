@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableDelayedExpansion
 REM BK After Effects Tools - installer for Windows. Close After Effects first.
-REM Install only some tools:  install_windows.bat BKMotionTools BKAutoLayout
+REM Install only some tools:  install_windows.bat BKToolkit BKAutoLayout
 set "SRC=%~dp0extensions"
 set "DEST=%APPDATA%\Adobe\CEP\extensions"
 if not exist "%SRC%" (echo Can't find the "extensions" folder next to this installer. & pause & exit /b 1)
@@ -23,6 +23,8 @@ exit /b 0
 :install
 if not exist "%SRC%\%~1" (echo   skipped %~1 ^(not found^) & exit /b 0)
 if exist "%DEST%\%~1" rmdir /s /q "%DEST%\%~1"
+REM BK Toolkit used to be called BK Motion Tools: remove the old copy so they don't clash
+if /i "%~1"=="BKToolkit" if exist "%DEST%\BKMotionTools" rmdir /s /q "%DEST%\BKMotionTools"
 xcopy "%SRC%\%~1" "%DEST%\%~1\" /e /i /q /y >nul
 echo   installed %~1
 exit /b 0

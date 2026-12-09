@@ -1,6 +1,6 @@
-/* BK Motion Tools - panel-specific pieces (everything else comes from bk-ui.css) */
+/* BK Toolkit - panel-specific pieces (everything else comes from bk-ui.css) */
 
-/* product colour: BK Motion Tools = coral */
+/* product colour: BK Toolkit = coral */
 :root {
   --accent: #ED8582;
   --accent-wash: rgba(237,133,130,.06);
