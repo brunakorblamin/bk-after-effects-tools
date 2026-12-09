@@ -134,7 +134,7 @@ body { padding: 0.6rem 0.6rem 1rem; }
 .edit-txt b { color: var(--text); font-weight: 600; }
 .edit-master { border: 0; padding: 0.25rem 0.55rem; border-radius: 0.3rem; background: var(--accent); color: #0d1a2b; font-size: 0.85rem; font-weight: 600; }
 .edit-master:hover { background: #68adff; }
-.edit-master[hidden], #rowGapCell[hidden] { display: none; }
+.edit-master[hidden] { display: none; }
 .rows-note { display: none; }
 #layoutNode.locked .rows-note { display: inline; }
 #layoutNode.locked .seg { opacity: .4; pointer-events: none; }
@@ -158,4 +158,8 @@ body { padding: 0.6rem 0.6rem 1rem; }
 .order-row.dragging { z-index: 2; transition: none; cursor: grabbing; background: #34393f; box-shadow: 0 0.35rem 1rem rgba(0,0,0,.45), inset 0 0 0 1px rgba(76,157,255,.55); }
 .order-list.sorting, .order-list.sorting * { cursor: grabbing !important; user-select: none; }
 .unit em.u { font-style: normal; color: var(--faint); margin-left: 0.2rem; font-size: inherit; }
-#wrapCell[hidden], #perLineCell[hidden] { display: none; }
+/* wrap options */
+.wrap-box { margin-top: 0.6rem; padding: 0.6rem 0.65rem 0.4rem; border-radius: 0.4rem; background: rgba(255,255,255,.03); display: flex; flex-direction: column; gap: 0.4rem; }
+.wrap-box[hidden], #wrapValCell[hidden], #wrapAutoNote[hidden] { display: none; }
+.seg.small button { padding: 0.35rem 0.6rem; font-size: 0.92rem; }
+.wrap-note { margin: 0; line-height: 1.4; }

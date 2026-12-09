@@ -28,6 +28,20 @@
             <button data-v="2" title="Items stacked in one column">Vertical</button>
             <button data-v="3" title="Both: items side by side, wrapping into new rows (like Figma's Wrap)">Wrap</button>
           </div>
+          <div id="wrapBox" class="wrap-box" hidden>
+            <span class="unit">Wrap by</span>
+            <div class="seg small" data-key="wrapMode">
+              <button data-v="1" title="Keeps the rows exactly as they are now">Auto</button>
+              <button data-v="2" title="Share the items over a number of rows">Rows</button>
+              <button data-v="3" title="A number of items per row, like a grid">Columns</button>
+              <button data-v="4" title="Start a new row when the next item would pass a width">Pixels</button>
+            </div>
+            <div class="pair">
+              <div id="wrapValCell" class="cell"><span id="wrapValLbl" class="unit">Number of rows</span><input id="wrapVal" class="field num" type="number" step="1" min="0"></div>
+              <div class="cell"><span class="unit" title="Space between the rows">Row gap <em class="u">px</em></span><input id="rowGap" class="field num" type="number" step="1"></div>
+            </div>
+            <p id="wrapAutoNote" class="unit wrap-note">Keeps your rows as they are now. Move items between rows with the Order list.</p>
+          </div>
         </div>
       </div>
 
@@ -59,9 +73,6 @@
             <div class="cell"><span class="unit">Padding V</span><input id="padV" class="field num" type="number" step="1"></div>
             <div class="cell"><span id="gapLbl" class="unit" title="Space between the things inside one group or pill (text, icon...). The space between pills is set on the master group.">Gap between items</span><input id="gap" class="field num" type="number" step="1"></div>
             <div class="cell"><span class="unit">Radius</span><input id="radius" class="field num" type="number" step="1" title="999 = pill"></div>
-            <div id="perLineCell" class="cell"><span id="perLineLbl" class="unit" title="How many items before a new line starts. 0 = no limit (all in one line).">Items per row <em class="u">0 = no limit</em></span><input id="perLine" class="field num" type="number" step="1" min="0"></div>
-            <div id="rowGapCell" class="cell" hidden><span id="rowGapLbl" class="unit" title="Space between the lines">Row gap <em class="u">px</em></span><input id="rowGap" class="field num" type="number" step="1"></div>
-            <div id="wrapCell" class="cell" hidden><span class="unit" title="Wrap: also start a new row when the next item would make the row wider than this. 0 = off.">Max width <em class="u">px &middot; 0 = off</em></span><input id="wrapW" class="field num" type="number" step="1" min="0"></div>
           </div>
         </div>
       </div>

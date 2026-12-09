@@ -244,13 +244,16 @@
             "// Lines: Horizontal / Wrap flow into ROWS, Vertical flows into COLUMNS.",
             "// A new line starts after 'AL Per Line' items (0 = no limit); in Wrap also at an item with 'AL Break' on",
             "// or (AL Wrap Width > 0, in px) when the next item doesn't fit, like Figma's Wrap",
-            "var lay = Math.round(F('AL Layout', 1)), wrap = lay == 3, perN = Math.round(F('AL Per Line', 0)), rows = [], wwV = F('AL Wrap Width', 0);",
-            "var flow = wrap || perN > 0, colMode = flow && lay == 2;",
+            "// Wrap by: 1 Auto (the rows you have: 'AL Break' marks), 2 Rows (N rows), 3 Columns (N per row), 4 Pixels (max width)",
+            "var lay = Math.round(F('AL Layout', 1)), wrap = lay == 3, rows = [], wm = Math.round(F('AL Wrap Mode', 1)), wc = Math.max(1, Math.round(F('AL Wrap Count', 2)));",
+            "var perN = 0, wwV = 0;",
+            "if (wrap) { if (wm == 2) perN = Math.ceil(items.length / wc); else if (wm == 3) perN = wc; else if (wm == 4) wwV = F('AL Wrap Width', 0); }",
+            "var flow = wrap, colMode = false;",
             "if (flow) {",
             "  var rg = F('AL Row Gap', gapV) / (colMode ? fx : fy), inner = (wrap && wwV > 0) ? Math.max(1, wwV - 2 * px) : 1e9, cur = null, mxw = 0;",
             "  for (var k2 = 0; k2 < items.length; k2++) {",
             "    var b2 = bs[k2], brk = 0, ms = colMode ? b2.h : b2.w, cs = colMode ? b2.w : b2.h;",
-            "    if (wrap) { try { brk = items[k2].L.effect('AL Break')(1); } catch (eB) { brk = 0; } }",
+            "    if (wrap && wm == 1) { try { brk = items[k2].L.effect('AL Break')(1); } catch (eB) { brk = 0; } }",
             "    if (!cur || (cur.n > 0 && (brk == 1 || (perN > 0 && cur.n >= perN) || cur.w + gap + ms > inner + 0.01))) { cur = { w: 0, h: 0, n: 0, top: 0 }; rows.push(cur); }",
             "    b2.xo = cur.n ? cur.w + gap : 0; b2.row = rows.length - 1; cur.w = b2.xo + ms; cur.h = Math.max(cur.h, cs); cur.n++;",
             "    mxw = Math.max(mxw, cur.w);",
@@ -392,7 +395,8 @@
         if (getFx(bg, "AL Origin") === null) { ensureFx(bg, "ADBE Point Control", "AL Origin"); setFx(bg, "AL Origin", [0, 0]); }
         if (getFx(bg, "AL Row Gap") === null) { ensureFx(bg, "ADBE Slider Control", "AL Row Gap"); setFx(bg, "AL Row Gap", 12); }
         if (getFx(bg, "AL Wrap Width") === null) { ensureFx(bg, "ADBE Slider Control", "AL Wrap Width"); setFx(bg, "AL Wrap Width", 0); }
-        if (getFx(bg, "AL Per Line") === null) { ensureFx(bg, "ADBE Slider Control", "AL Per Line"); setFx(bg, "AL Per Line", 0); }
+        if (getFx(bg, "AL Wrap Mode") === null) { ensureFx(bg, "ADBE Dropdown Control", "AL Wrap Mode", ["Auto", "Rows", "Columns", "Pixels"]); setFx(bg, "AL Wrap Mode", 1); }
+        if (getFx(bg, "AL Wrap Count") === null) { ensureFx(bg, "ADBE Slider Control", "AL Wrap Count"); setFx(bg, "AL Wrap Count", 2); }
         if (getFx(bg, "AL Lock Layout") === null) {
             ensureFx(bg, "ADBE Checkbox Control", "AL Lock Layout");
             ensureFx(bg, "ADBE Slider Control", "AL Lock Frame");
@@ -436,7 +440,11 @@
                 if (S.rowGap !== undefined) setFx(bg, "AL Row Gap", S.rowGap);
                 if (S.wrapW !== undefined) setFx(bg, "AL Wrap Width", S.wrapW);
             } else setFx(bg, "AL Layout", S.layout);
-            if (S.perLine !== undefined) { if (getFx(bg, "AL Per Line") === null) ensureFx(bg, "ADBE Slider Control", "AL Per Line"); setFx(bg, "AL Per Line", S.perLine); }
+            if (S.layout === 3) {
+                ensureWrapControls(bg);
+                if (S.wrapMode) setFx(bg, "AL Wrap Mode", S.wrapMode);
+                if (S.wrapCount) setFx(bg, "AL Wrap Count", S.wrapCount);
+            }
             if (S.rowGap !== undefined && getFx(bg, "AL Row Gap")) setFx(bg, "AL Row Gap", S.rowGap);
         }
         setFx(bg, "AL Align H", S.alignH);
@@ -1537,16 +1545,31 @@
 
     // ---------------------------------------------------------------- live editing from the panel
     var LIVE = { layout: "AL Layout", alignH: "AL Align H", alignV: "AL Align V", padH: "AL Padding H", padV: "AL Padding V",
-                 gap: "AL Gap", radius: "AL Radius", rowGap: "AL Row Gap", wrapW: "AL Wrap Width", perLine: "AL Per Line" };
+                 gap: "AL Gap", radius: "AL Radius", rowGap: "AL Row Gap", wrapW: "AL Wrap Width", wrapMode: "AL Wrap Mode", wrapCount: "AL Wrap Count" };
     function groupValues(bg) {
         var v = {};
         for (var k in LIVE) if (LIVE.hasOwnProperty(k)) { var x = fxVal(bg, LIVE[k]); if (x !== null) v[k] = Math.round(x * 100) / 100; }
         return v;
     }
-    // the Layout menu of groups made before 'Rows' existed has 2 entries: give it the third one, then pick it
-    function setLayoutWrap(g) {
+    // Wrap by Auto: the rows are where the items sit right now (an item lower than the row so far starts a new row)
+    function detectRows(comp, g, t) {
+        var kids = itemsInOrder(comp, g), rowBottom = null, i;
+        for (i = 0; i < kids.length; i++) {
+            var b = compBounds(kids[i], t), mid = (b.t + b.b) / 2, start = (i > 0 && rowBottom !== null && mid > rowBottom);
+            if (i === 0 || start) rowBottom = b.b; else rowBottom = Math.max(rowBottom, b.b);
+            if (start) { ensureFx(kids[i], "ADBE Checkbox Control", "AL Break"); setFx(kids[i], "AL Break", 1); }
+            else if (getFx(kids[i], "AL Break")) setFx(kids[i], "AL Break", 0);
+        }
+    }
+    function ensureWrapControls(g) {
         if (getFx(g, "AL Row Gap") === null) { ensureFx(g, "ADBE Slider Control", "AL Row Gap"); setFx(g, "AL Row Gap", 12); }
         if (getFx(g, "AL Wrap Width") === null) { ensureFx(g, "ADBE Slider Control", "AL Wrap Width"); setFx(g, "AL Wrap Width", 0); }
+        if (getFx(g, "AL Wrap Mode") === null) { ensureFx(g, "ADBE Dropdown Control", "AL Wrap Mode", ["Auto", "Rows", "Columns", "Pixels"]); setFx(g, "AL Wrap Mode", 1); }
+        if (getFx(g, "AL Wrap Count") === null) { ensureFx(g, "ADBE Slider Control", "AL Wrap Count"); setFx(g, "AL Wrap Count", 2); }
+    }
+    // the Layout menu of groups made before 'Rows' existed has 2 entries: give it the third one, then pick it
+    function setLayoutWrap(g) {
+        ensureWrapControls(g);
         try { setFx(g, "AL Layout", 3); } catch (e) { }
         if (Math.round(fxVal(g, "AL Layout") || 1) === 3) return;
         try { getFx(g, "AL Layout").property(1).setPropertyParameters(["Horizontal", "Vertical", "Rows"]); } catch (e2) { }
@@ -1562,10 +1585,21 @@
             try {
                 for (var i = 0; i < gs.length; i++) {
                     var g = gs[i], isMaster = Math.round(fxVal(g, "AL Layout") || 1) === 3;
-                    if ((a.key === "rowGap" || a.key === "wrapW" || a.key === "perLine") && !getFx(g, LIVE[a.key])) {   // older groups: add the wrap controls
-                        ensureFx(g, "ADBE Slider Control", LIVE[a.key]); setFx(g, LIVE[a.key], a.key === "rowGap" ? 12 : 0);
+                    if (a.key === "rowGap" || a.key === "wrapW" || a.key === "wrapMode" || a.key === "wrapCount") ensureWrapControls(g);   // older groups
+                    var autoRows = false;
+                    if (a.key === "layout" && a.value === 3) {
+                        var hadWrap = Math.round(fxVal(g, "AL Layout") || 1) === 3;
+                        setLayoutWrap(g);
+                        autoRows = !hadWrap && Math.round(fxVal(g, "AL Wrap Mode") || 1) === 1;   // Auto: keep the rows you see
                     }
-                    if (a.key === "layout" && a.value === 3) setLayoutWrap(g);
+                    if (a.key === "wrapMode" && a.value === 1) autoRows = true;
+                    if (autoRows) {
+                        var bA = canMove(g) ? boxCenter(g, t) : null;
+                        detectRows(c, g, t);
+                        if (a.key === "wrapMode") setFx(g, "AL Wrap Mode", 1);
+                        keepPlace(g, t, bA);
+                        continue;
+                    }
                     if (a.key === "alignH" || a.key === "alignV") {
                         // alignment also picks which side of the box sits on the layer's position:
                         // offset the box by exactly that much (AL Origin), so the group doesn't move
