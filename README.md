@@ -1,11 +1,11 @@
 # BK After Effects Tools
 
-Free panels for Adobe After Effects by **Bruna Korb Lamin**: a motion toolkit, Figma-style auto layout and a one-click renderer.
+Free panels for Adobe After Effects by **Bruna Korb Lamin**: a motion toolkit, Figma-style auto layout, an ease library and a one-click renderer.
 They share one dark, compact design, scale with the panel width, and every button explains itself on hover.
 
-| BK Motion Tools | BK Auto Layout | BK Render |
-|:-:|:-:|:-:|
-| ![BK Motion Tools](docs/bk-motion-tools.png) | ![BK Auto Layout](docs/bk-auto-layout.png) | ![BK Render](docs/bk-render.png) |
+| BK Motion Tools | BK Auto Layout | BK Ease | BK Render |
+|:-:|:-:|:-:|:-:|
+| ![BK Motion Tools](docs/bk-motion-tools.png) | ![BK Auto Layout](docs/bk-auto-layout.png) | ![BK Ease](docs/bk-ease.png) | ![BK Render](docs/bk-render.png) |
 
 ## Requirements
 
@@ -20,6 +20,7 @@ Each tool is a separate download. Get the one you want from the **[Releases page
 |---|---|
 | BK Motion Tools | `BKMotionTools-v2.0.0.zip` |
 | BK Auto Layout | `BKAutoLayout-v2.0.0.zip` |
+| BK Ease | `BKEase-v1.0.0.zip` |
 | BK Render | `BKRender-v1.5.1.zip` (also needs FFmpeg, see below) |
 
 (Or click the green **Code** button → **Download ZIP** to get everything at once.)
@@ -76,7 +77,18 @@ Figma-style auto layout for text, icons and shapes.
 - Use your own shape as the box and keep its design, stable text height, lock the layout at a frame, snap to layout. **Save as default** makes the selected group's spacing the starting point for new groups.
 - **Nest groups in a master:** put several pills into one wrapping layout. To add to an existing master, select the master plus the new pills or layers and click Make group (it shows "Add to master") or Nest groups. To turn one item of a master (or of any group with an invisible box) into its own group, select that item plus the new layers and click Make group: a layer placed on top of the item goes inside it, a layer next to it forms a new group with it, in the item's place.
 - **Row of groups:** chain groups side by side, or duplicate a button and chain it.
-- **Release:** bake the layout into plain values.
+- **Release (keep design):** removes Auto Layout's expressions and effects and deletes the master layers; everything stays exactly where it is.
+
+## BK Ease
+
+An ease library, like Flow: draw a curve, apply it to keyframes, and keep your eases organised.
+
+- **Curve:** drag the two handles (Shift snaps them flat), or type / paste `cubic-bezier` values. The orange dot previews the motion. Hide the graph with the eye icon when you only need the library.
+- **Apply** puts the curve on the selected keyframes: every span between selected neighbours, or both sides of a single key. Works on any property (position follows its motion path). **Read** loads the ease of the selected keys back into the editor.
+- **Library:** every ease is a card with its curve and name (or a compact list). **Favorites** and **General** are always there; add a **folder per project** with the + tab.
+- **★** keeps an ease in Favorites. The small **+** on a card saves it in General or any folder (an ease can live in several), and renames, duplicates or deletes it. You can also drag a card onto a tab.
+- **Save curve (+)** stores the curve in the editor where you want it. Double-click any card to apply it straight away.
+- **Export / Import** your library as a `.json` file to back it up or share it.
 
 ## BK Render
 
