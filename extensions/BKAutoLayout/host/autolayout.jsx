@@ -1252,6 +1252,18 @@
             }
             var masters = [];
             for (i = 0; i < gs.length; i++) if (Math.round(fxVal(gs[i], "AL Layout") || 1) === 3 && !isNested(gs[i])) masters.push(gs[i]);
+            // 2+ masters (or a master that holds masters): merge them into ONE master with all their pills
+            var flat = [], outers = [], j;
+            for (i = 0; i < masters.length; i++) {
+                var subsM = [], km = itemsInOrder(comp, masters[i]);
+                for (j = 0; j < km.length; j++) if (isBg(km[j]) && isMasterBg(km[j])) subsM.push(km[j]);
+                if (subsM.length) { outers.push(masters[i]); for (j = 0; j < subsM.length; j++) flat.push(subsM[j]); }
+                else flat.push(masters[i]);
+            }
+            if (flat.length >= 2) {
+                err = mergeMasters(comp, flat, outers, units, masters, S, t);
+                return;
+            }
             if (masters.length === 1) { // an existing master is selected: the rest goes into it
                 err = addToMaster(comp, masters[0], units, t);
                 return;
@@ -1263,6 +1275,30 @@
             err = nestUnits(comp, units, S, t);
         } finally { app.endUndoGroup(); }
         if (err) alert("Master group made, but an expression reported:\n" + err);
+    }
+    // merge masters into one: their pills come out (staying where they are), the old masters go,
+    // and one new master is made around everything, keeping the rows and spacing you see
+    function mergeMasters(comp, flat, outers, units, selMasters, S, t) {
+        var pills = [], i, j;
+        for (i = 0; i < flat.length; i++) {
+            var ord = itemsInOrder(comp, flat[i]);
+            for (j = 0; j < ord.length; j++) pills.push(ord[j]);
+        }
+        for (i = 0; i < pills.length; i++) {                 // out of their masters, exactly where they are
+            releaseNestedItem(pills[i], t);
+            try { pills[i].parent = null; } catch (e) { }
+        }
+        var gone = flat.concat(outers);
+        for (i = 0; i < gone.length; i++) { try { gone[i].parent = null; } catch (e1) { } }
+        for (i = 0; i < gone.length; i++) { try { gone[i].remove(); } catch (e2) { } }
+        var rest = [];                                        // anything else that was selected comes along
+        for (i = 0; i < units.length; i++) {
+            var skip = false;
+            for (j = 0; j < selMasters.length; j++) if (units[i] === selMasters[j]) skip = true;
+            for (j = 0; j < gone.length && !skip; j++) if (units[i] === gone[j]) skip = true;
+            if (!skip) rest.push(units[i]);
+        }
+        return nestUnits(comp, pills.concat(rest), S, t);
     }
     // put groups (or single layers) into one invisible master in Rows layout, keeping their arrangement
     function nestUnits(comp, gs, S, t) {
