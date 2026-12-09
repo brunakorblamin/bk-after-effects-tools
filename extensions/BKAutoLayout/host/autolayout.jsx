@@ -1154,6 +1154,7 @@
         return null;
     }
     function snapshot(L, made) {
+        return;   // not used: Release keeps the design as it is
         try { if (readSnap(L)) return; if (L.comment && L.comment !== "") return; } catch (e0) { return; }   // keep a comment of yours
         var o = { v: 1, made: !!made }, tr = L.transform, i;
         try { if (L.parent) o.par = L.parent.name; } catch (eP) { }
@@ -1517,113 +1518,84 @@
         var parade = fxParade(L);
         for (var i = parade.numProperties; i >= 1; i--) if (parade.property(i).name.indexOf("AL ") === 0) parade.property(i).remove();
     }
-    // Release: back to the design before Auto Layout. Select anything inside a structure: the whole
-    // structure (master, groups, items) is released. Layers the panel made are deleted; your layers get
-    // their original position, size, alignment and shapes back (or, if grouped before this was noted,
-    // stay exactly where they are now).
+    // Release: keep the design exactly as it looks now, just take Auto Layout out of it.
+    // Select anything inside a structure: the whole structure (master, groups, items) is released.
+    // 1) read every value Auto Layout drives, for every layer, 2) only then remove the expressions,
+    // 3) only then remove the AL effects (the expressions read those effects, so removing them early moves things).
     function topGroupOf(L) {
         var g = groupOf(L); if (!g) return null;
         var guard = 0;
         while (g.parent && isBg(g.parent) && guard++ < 32) g = g.parent;
         return g;
     }
-    function madeByPanel(L, snap) {
-        if (snap) return !!snap.made;
-        try {
-            if (isMasterBg(L) && L.name.indexOf("Auto Layout Master") === 0) return true;
-            var root = L.property("ADBE Root Vectors Group");
-            return root.numProperties === 1 && root.property(1).name === "AL Box";   // nothing but the panel's box
-        } catch (e) { return false; }
-    }
-    var RESTORED = [];
-    function restoreLayer(comp, L, t) {
-        var snap = readSnap(L);
-        if (madeByPanel(L, snap)) { try { L.remove(); } catch (e0) { } return; }
-        if (snap && snap.idx) RESTORED.push({ L: L, idx: snap.idx });
-        var tr = L.transform, a = tr.anchorPoint.valueAtTime(t, false), cp = toCompPt(L, [a[0], a[1]], t), cs = compScale(L, t);
-        bakeLayer(L, t);                       // every Auto Layout expression becomes a plain value
-        removeALEffects(L);
-        try { L.parent = null; } catch (e1) { }
-        var parentBack = null;                 // the parent it had before Auto Layout (e.g. your null)
-        if (snap && snap.par) {
-            for (var q = 1; q <= comp.numLayers; q++) {
-                var P = comp.layer(q);
-                if (P !== L && P.name === snap.par && !isBg(P) && P.parent !== L) { parentBack = P; break; }
-            }
-            if (parentBack) { try { L.parent = parentBack; } catch (eP) { parentBack = null; } }
-        }
-        if (snap && snap.par && !parentBack) snap.pos = null;   // its parent is gone: stay where it is on screen
-        var pos = tr.position, sc = tr.scale;
-        try {
-            if (pos.numKeys === 0 && !pos.dimensionsSeparated) {
-                var pv = (snap && snap.pos) ? snap.pos : [cp[0], cp[1]];
-                var cur = pos.value; if (cur.length > 2 && pv.length < 3) pv = [pv[0], pv[1], cur[2]];
-                pos.setValue(pv);
-            }
-        } catch (e2) { }
-        try {
-            if (sc.numKeys === 0) {
-                var sv = (snap && snap.scale) ? snap.scale : [cs[0] * 100, cs[1] * 100];
-                var cs0 = sc.value; if (cs0.length > 2 && sv.length < 3) sv = [sv[0], sv[1], cs0[2]];
-                sc.setValue(sv);
-            }
-        } catch (e3) { }
-        if (snap && snap.anchor) { try { if (tr.anchorPoint.numKeys === 0) tr.anchorPoint.setValue(snap.anchor); } catch (e4) { } }
-        if (snap && snap.just !== undefined && L instanceof TextLayer) {
-            try { var st = L.property("ADBE Text Properties").property("ADBE Text Document"); if (st.numKeys === 0) { var d = st.value; d.justification = snap.just; st.setValue(d); } } catch (e5) { }
-        }
-        if (L instanceof ShapeLayer) {
-            var root = L.property("ADBE Root Vectors Group"), hadBox = false, i, j;
-            for (i = root.numProperties; i >= 1; i--) if (root.property(i).name === "AL Box") { root.property(i).remove(); hadBox = true; }
-            for (i = 1; i <= root.numProperties; i++) {
-                var g = root.property(i), o = null;
-                if (snap && snap.groups) for (j = 0; j < snap.groups.length; j++) if (snap.groups[j].n === g.name) o = snap.groups[j];
-                if (o) {
-                    g.enabled = o.on;
-                    if (o.t && g.matchName === "ADBE Vector Group") {
-                        var T = g.property("ADBE Vector Transform Group");
-                        var setT = function (mn, v) { try { var pp = T.property(mn); if (v !== null && v !== undefined && pp.numKeys === 0) pp.setValue(v); } catch (eT) { } };
-                        setT("ADBE Vector Position", o.t.p); setT("ADBE Vector Anchor", o.t.a); setT("ADBE Vector Scale", o.t.s); setT("ADBE Vector Rotation", o.t.r);
-                    }
-                } else if (hadBox) g.enabled = true;   // shapes Auto Layout hid behind its box
-            }
-            if (snap && snap.rect) {
-                var R = findRect(L);
-                if (R) {
-                    var setR = function (mn, v) { try { var pp = R.property(mn); if (v !== null && v !== undefined && pp.numKeys === 0) pp.setValue(v); } catch (eR) { } };
-                    setR("ADBE Vector Rect Size", snap.rect.size); setR("ADBE Vector Rect Position", snap.rect.pos); setR("ADBE Vector Rect Roundness", snap.rect.round);
-                }
-            }
-        }
-        try { if (L.comment && L.comment.indexOf(SNAP) === 0) L.comment = ""; } catch (e6) { }
-    }
-    function releaseTree(comp, bg, t) {
-        for (var k = 1; k <= comp.numLayers; k++) {           // groups chained after this one stop following it
-            var C = comp.layer(k);
-            if (C !== bg && isBg(C) && fxVal(C, "AL Previous") === bg.index) unchainOne(C, t);
-        }
+    function collectTree(comp, bg, out) {
+        out.push(bg);
         var kids = childrenOf(comp, bg);
         for (var i = 0; i < kids.length; i++) {
-            if (isBg(kids[i])) releaseTree(comp, kids[i], t);  // a group inside: its own items first, then itself
-            else restoreLayer(comp, kids[i], t);
+            if (isBg(kids[i])) collectTree(comp, kids[i], out);
+            else out.push(kids[i]);
         }
-        restoreLayer(comp, bg, t);
+    }
+    function drivenProps(L, out) {
+        function walk(g) {
+            for (var i = 1; i <= g.numProperties; i++) {
+                var p;
+                try { p = g.property(i); } catch (e) { continue; }
+                if (!p) continue;
+                if (p.propertyType === PropertyType.PROPERTY) {
+                    try {
+                        if (p.canSetExpression && p.expression && p.expression.indexOf(TAG) === 0) {
+                            var dup2 = false;
+                            for (var m = 0; m < out.length; m++) if (out[m] === p) dup2 = true;
+                            if (!dup2) out.push(p);
+                        }
+                    } catch (e2) { }
+                } else if (p.matchName !== "ADBE Effect Parade") walk(p);
+            }
+        }
+        var tr = L.transform, direct = [tr.position, tr.scale, tr.anchorPoint, tr.rotation, tr.opacity];
+        try { if (tr.position.dimensionsSeparated) { direct.push(tr.xPosition); direct.push(tr.yPosition); } } catch (eD) { }
+        for (var d = 0; d < direct.length; d++) {
+            var q = direct[d], dup = false;
+            if (!q) continue;
+            for (var j = 0; j < out.length; j++) if (out[j] === q) dup = true;
+            try { if (!dup && q.expression && q.expression.indexOf(TAG) === 0) out.push(q); } catch (eQ) { }
+        }
+        try { walk(L); } catch (eW) { }
     }
     function release() {
         var comp = activeComp(); if (!comp) return;
-        var sel = comp.selectedLayers, t = comp.time, tops = [], seen = {}, i;
+        var sel = comp.selectedLayers, t = comp.time, tops = [], seen = {}, i, k;
         for (i = 0; i < sel.length; i++) {
             var top = topGroupOf(sel[i]);
             if (top && !seen[top.index]) { seen[top.index] = true; tops.push(top); }
         }
         if (!tops.length) { alert("Select an auto layout group (or anything inside it)."); return; }
         app.beginUndoGroup("Auto Layout: release");
-        RESTORED = [];
         try {
-            for (i = 0; i < tops.length; i++) releaseTree(comp, tops[i], t);
-            RESTORED.sort(function (a, b) { return a.idx - b.idx; });          // your original stacking order
-            for (i = 1; i < RESTORED.length; i++) { try { RESTORED[i].L.moveAfter(RESTORED[i - 1].L); } catch (eM) { } }
-        } finally { RESTORED = []; app.endUndoGroup(); }
+            var layers = [], inTree = {};
+            for (i = 0; i < tops.length; i++) collectTree(comp, tops[i], layers);
+            for (i = 0; i < layers.length; i++) inTree[layers[i].index] = true;
+            var props = [];
+            for (i = 0; i < layers.length; i++) drivenProps(layers[i], props);
+            for (k = 1; k <= comp.numLayers; k++) {              // groups elsewhere chained after one of these: freeze their place
+                var C = comp.layer(k);
+                if (!inTree[k] && isBg(C) && inTree[fxVal(C, "AL Previous")]) {
+                    var cp = C.transform.position;
+                    try { if (cp.expression && cp.expression.indexOf(TAG) === 0) props.push(cp); } catch (eC) { }
+                }
+            }
+            var vals = [];
+            for (i = 0; i < props.length; i++) { try { vals.push(props[i].valueAtTime(t, false)); } catch (eV) { vals.push(null); } }   // 1) read all
+            for (i = 0; i < props.length; i++) {                                                                                      // 2) bake
+                try { props[i].expression = ""; if (props[i].numKeys === 0 && vals[i] !== null) props[i].setValue(vals[i]); } catch (eS) { }
+            }
+            for (i = 0; i < layers.length; i++) {                                                                                     // 3) clean up
+                removeALEffects(layers[i]);
+                try { if (layers[i].comment && layers[i].comment.indexOf("BKAL:") === 0) layers[i].comment = ""; } catch (eM) { }
+            }
+            for (k = 1; k <= comp.numLayers; k++) { var D = comp.layer(k); if (!inTree[k] && isBg(D) && inTree[fxVal(D, "AL Previous")]) setFx(D, "AL Previous", 0); }
+        } finally { app.endUndoGroup(); }
     }
 
 
