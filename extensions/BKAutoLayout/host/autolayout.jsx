@@ -1594,6 +1594,30 @@
         try {
             var c = activeComp(); if (!c) return str({ ok: false, messages: MSG });
             var a = eval("(" + json + ")"), gs = uniqueGroups(c.selectedLayers), t = c.time;
+            var PILL_KEYS = { layout: 1, wrapMode: 1, wrapCount: 1, wrapW: 1 };
+            if (gs.length && PILL_KEYS[a.key]) {                     // a master of masters: the pills' layout is inside its groups
+                var subsOf = function (g) { var kk = childrenOf(c, g), out = []; for (var q = 0; q < kk.length; q++) if (isBg(kk[q]) && Math.round(fxVal(kk[q], "AL Layout") || 1) === 3) out.push(kk[q]); return out; };
+                var any = false, gx;
+                for (gx = 0; gx < gs.length; gx++) if (subsOf(gs[gx]).length) any = true;
+                if (any) {
+                    app.beginUndoGroup("Auto Layout: pills layout");
+                    try {
+                        for (gx = 0; gx < gs.length; gx++) {
+                            var sb = subsOf(gs[gx]);
+                            for (var sq = 0; sq < sb.length; sq++) {
+                                var G = sb[sq];
+                                ensureWrapControls(G);
+                                if (a.key === "layout") {
+                                    if (a.value === 3) { var had = Math.round(fxVal(G, "AL Layout") || 1) === 3; setLayoutWrap(G); if (!had && Math.round(fxVal(G, "AL Wrap Mode") || 1) === 1) detectRows(c, G, t); }
+                                    else setFx(G, "AL Layout", a.value);
+                                } else if (a.key === "wrapMode" && a.value === 1) { detectRows(c, G, t); setFx(G, "AL Wrap Mode", 1); }
+                                else setFx(G, LIVE[a.key], a.value);
+                            }
+                        }
+                    } finally { app.endUndoGroup(); }
+                    return str({ ok: true, messages: MSG });
+                }
+            }
             if (gs.length && (a.key === "innerGap" || a.key === "innerRowGap")) {   // spacing inside the masters of a master
                 app.beginUndoGroup("Auto Layout: spacing inside groups");
                 try {
@@ -1604,6 +1628,8 @@
                             if (a.key === "innerRowGap") ensureWrapControls(kids2[ki]);
                             setFx(kids2[ki], a.key === "innerGap" ? "AL Gap" : "AL Row Gap", a.value);
                         }
+                        // pills row gap: every row of pills gets the same space, in a group or between groups
+                        if (a.key === "innerRowGap") { ensureWrapControls(gs[gi2]); setFx(gs[gi2], "AL Row Gap", a.value); }
                     }
                 } finally { app.endUndoGroup(); }
                 return str({ ok: true, messages: MSG });
@@ -1735,7 +1761,29 @@
                          masterName: isNested(g0) ? g0.parent.name : "", items: childrenOf(c, g0).length, list: [] };
                 var ord = itemsInOrder(c, g0), subs = [];
                 for (var sm = 0; sm < ord.length; sm++) if (isBg(ord[sm]) && Math.round(fxVal(ord[sm], "AL Layout") || 1) === 3) subs.push(ord[sm]);
-                if (subs.length) { edit.subMasters = subs.length; edit.inner = { gap: Math.round((fxVal(subs[0], "AL Gap") || 0) * 100) / 100, rowGap: Math.round((fxVal(subs[0], "AL Row Gap") || 0) * 100) / 100 }; }
+                if (subs.length) {
+                    var r2 = function (v) { return Math.round((v || 0) * 100) / 100; }, s0 = subs[0];
+                    edit.subMasters = subs.length;
+                    edit.inner = { gap: r2(fxVal(s0, "AL Gap")), rowGap: r2(fxVal(s0, "AL Row Gap")) };
+                    // the pills' layout is the inner masters' layout
+                    edit.values.layout = Math.round(fxVal(s0, "AL Layout") || 3);
+                    edit.values.wrapMode = Math.round(fxVal(s0, "AL Wrap Mode") || 1);
+                    edit.values.wrapCount = Math.round(fxVal(s0, "AL Wrap Count") || 2);
+                    edit.values.wrapW = r2(fxVal(s0, "AL Wrap Width"));
+                    // which spacing is visible: do groups have several rows? do groups sit side by side?
+                    var multi = false, si, sk;
+                    for (si = 0; si < subs.length && !multi; si++) {
+                        var wmS = Math.round(fxVal(subs[si], "AL Wrap Mode") || 1);
+                        if (Math.round(fxVal(subs[si], "AL Layout") || 1) === 2 || (Math.round(fxVal(subs[si], "AL Layout") || 1) === 3 && wmS !== 1)) multi = true;
+                        var ks = childrenOf(c, subs[si]);
+                        for (sk = 0; sk < ks.length && !multi; sk++) if (getFx(ks[sk], "AL Break") && fxVal(ks[sk], "AL Break")) multi = true;
+                    }
+                    var outerRows = 1, olay = Math.round(fxVal(g0, "AL Layout") || 1);
+                    if (olay === 2) outerRows = ord.length;
+                    else if (olay === 3) for (sk = 1; sk < ord.length; sk++) if (getFx(ord[sk], "AL Break") && fxVal(ord[sk], "AL Break")) outerRows++;
+                    edit.innerMulti = multi;
+                    edit.groupsSide = outerRows < ord.length;
+                }
                 for (var q = 0; q < ord.length; q++) {
                     var lab = itemLabel(c, ord[q]);
                     edit.list.push({ id: ord[q].index, name: ord[q].name, text: (lab !== ord[q].name && !(ord[q] instanceof TextLayer)) ? lab : "" });

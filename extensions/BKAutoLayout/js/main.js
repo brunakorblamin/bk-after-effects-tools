@@ -49,7 +49,7 @@
                         values: { layout: 1, alignH: 2, alignV: 2, padH: 40.2, padV: 29.3, gap: 8, radius: 999 }, list: [{ id: 3, name: 'Key Features:', text: '' }, { id: 2, name: 'Ellipse 1', text: '' }] } });
             if (mode === 'super') return JSON.stringify({ ok: true, comp: 'Chapter 01 - 01', layers: 1, loose: 0, groups: [{ name: 'Outer Master', items: 2, master: true, nested: false }],
                 edit: { id: '30:Outer Master', name: 'Outer Master', count: 1, master: true, nested: false, masterName: '', items: 2, subMasters: 2, inner: { gap: 23.4, rowGap: 25.2 },
-                        values: { layout: 3, alignH: 1, alignV: 1, padH: 0, padV: 0, gap: 0, radius: 0, rowGap: 40, wrapMode: 1, wrapCount: 2 },
+                        values: { layout: 3, alignH: 1, alignV: 1, padH: 0, padV: 0, gap: 0, radius: 0, rowGap: 30, wrapMode: 1, wrapCount: 2 }, innerMulti: false, groupsSide: false,
                         list: [{ id: 29, name: 'Auto Layout Master', text: '' }, { id: 20, name: 'Auto Layout Master 2', text: '' }] } });
             if (mode === 'master') return JSON.stringify({ ok: true, comp: 'Chapter 01 - 01', layers: 1, loose: 0, groups: [{ name: 'Auto Layout Master', items: 9, master: true, nested: false }],
                 edit: { id: '9:Auto Layout Master', name: 'Auto Layout Master', count: 1, master: true, nested: false, masterName: '', items: 9,
@@ -126,6 +126,9 @@
         el.value = val(k);
         el.addEventListener('input', function () { var v = parseFloat(String(el.value).replace(',', '.')); if (!isNaN(v)) change(k, v); });
     });
+    $('groupRowGap').addEventListener('input', function () {
+        var v = parseFloat(String(this.value).replace(',', '.')); if (!isNaN(v)) change('rowGap', v);
+    });
     $('wrapVal').addEventListener('input', function () {
         var v = parseFloat(String(this.value).replace(',', '.')); if (isNaN(v)) return;
         if (Math.round(val('wrapMode') || 1) === 4) change('wrapW', Math.max(0, v)); else change('wrapCount', Math.max(1, Math.round(v)));
@@ -144,8 +147,15 @@
         if (force || document.activeElement !== wv) wv.value = wm === 4 ? (val('wrapW') || 0) : (val('wrapCount') || 2);
         var subs = !!(EDIT && EDIT.subMasters);
         $('gapLbl').textContent = subs ? 'Gap between groups' : (m ? 'Gap between pills' : 'Gap between items');
-        $('rowGapLbl').firstChild.textContent = subs ? 'Row gap between groups ' : 'Row gap ';
+        $('rowGapLbl').firstChild.textContent = 'Row gap ';
         $('innerGapCell').hidden = $('innerRowGapCell').hidden = !subs;
+        // a master of masters: only the spacings that show on screen
+        $('gapCell').hidden = subs && !EDIT.groupsSide;
+        $('groupRowGapCell').hidden = !(subs && EDIT.innerMulti);
+        $('wrapRowGapCell').hidden = subs;                       // the pills row gap lives in Spacing
+        $('layoutNote').hidden = !subs;
+        var grg = $('groupRowGap');
+        if (subs && (force || document.activeElement !== grg)) grg.value = EDIT.values.rowGap !== undefined ? EDIT.values.rowGap : '';
         paintOrder();
         var tag = $('editTag');
         if (EDIT) {
