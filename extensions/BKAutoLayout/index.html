@@ -38,7 +38,7 @@
             </div>
             <div class="pair">
               <div id="wrapValCell" class="cell"><span id="wrapValLbl" class="unit">Number of rows</span><input id="wrapVal" class="field num" type="number" step="1" min="0"></div>
-              <div class="cell"><span class="unit" title="Space between the rows">Row gap <em class="u">px</em></span><input id="rowGap" class="field num" type="number" step="1"></div>
+              <div class="cell"><span id="rowGapLbl" class="unit" title="Space between the rows">Row gap <em class="u">px</em></span><input id="rowGap" class="field num" type="number" step="1"></div>
             </div>
             <p id="wrapAutoNote" class="unit wrap-note">Keeps your rows as they are now. Move items between rows with the Order list.</p>
           </div>
@@ -73,6 +73,8 @@
             <div class="cell"><span class="unit">Padding V</span><input id="padV" class="field num" type="number" step="1"></div>
             <div class="cell"><span id="gapLbl" class="unit" title="Space between the things inside one group or pill (text, icon...). The space between pills is set on the master group.">Gap between items</span><input id="gap" class="field num" type="number" step="1"></div>
             <div class="cell"><span class="unit">Radius</span><input id="radius" class="field num" type="number" step="1" title="999 = pill"></div>
+            <div id="innerGapCell" class="cell inner-cell" hidden><span class="unit" title="Space between the pills inside every group of this master">Pills gap <em class="u">inside groups</em></span><input id="innerGap" class="field num" type="number" step="1"></div>
+            <div id="innerRowGapCell" class="cell inner-cell" hidden><span class="unit" title="Space between the rows of pills inside every group of this master">Pills row gap <em class="u">inside groups</em></span><input id="innerRowGap" class="field num" type="number" step="1"></div>
           </div>
         </div>
       </div>

@@ -1594,6 +1594,20 @@
         try {
             var c = activeComp(); if (!c) return str({ ok: false, messages: MSG });
             var a = eval("(" + json + ")"), gs = uniqueGroups(c.selectedLayers), t = c.time;
+            if (gs.length && (a.key === "innerGap" || a.key === "innerRowGap")) {   // spacing inside the masters of a master
+                app.beginUndoGroup("Auto Layout: spacing inside groups");
+                try {
+                    for (var gi2 = 0; gi2 < gs.length; gi2++) {
+                        var kids2 = childrenOf(c, gs[gi2]);
+                        for (var ki = 0; ki < kids2.length; ki++) {
+                            if (!isBg(kids2[ki]) || Math.round(fxVal(kids2[ki], "AL Layout") || 1) !== 3) continue;
+                            if (a.key === "innerRowGap") ensureWrapControls(kids2[ki]);
+                            setFx(kids2[ki], a.key === "innerGap" ? "AL Gap" : "AL Row Gap", a.value);
+                        }
+                    }
+                } finally { app.endUndoGroup(); }
+                return str({ ok: true, messages: MSG });
+            }
             if (!gs.length || !LIVE[a.key]) return str({ ok: false });
             app.beginUndoGroup("Auto Layout: " + a.key);
             try {
@@ -1719,7 +1733,9 @@
                 edit = { id: g0.index + ":" + g0.name, name: g0.name, count: gs.length, values: groupValues(g0),
                          master: Math.round(fxVal(g0, "AL Layout") || 1) === 3, nested: isNested(g0),
                          masterName: isNested(g0) ? g0.parent.name : "", items: childrenOf(c, g0).length, list: [] };
-                var ord = itemsInOrder(c, g0);
+                var ord = itemsInOrder(c, g0), subs = [];
+                for (var sm = 0; sm < ord.length; sm++) if (isBg(ord[sm]) && Math.round(fxVal(ord[sm], "AL Layout") || 1) === 3) subs.push(ord[sm]);
+                if (subs.length) { edit.subMasters = subs.length; edit.inner = { gap: Math.round((fxVal(subs[0], "AL Gap") || 0) * 100) / 100, rowGap: Math.round((fxVal(subs[0], "AL Row Gap") || 0) * 100) / 100 }; }
                 for (var q = 0; q < ord.length; q++) {
                     var lab = itemLabel(c, ord[q]);
                     edit.list.push({ id: ord[q].index, name: ord[q].name, text: (lab !== ord[q].name && !(ord[q] instanceof TextLayer)) ? lab : "" });

@@ -47,6 +47,10 @@
             if (mode === 'pill') return JSON.stringify({ ok: true, comp: 'Chapter 01 - 01', layers: 1, loose: 0, groups: [{ name: 'Wishlist BG', items: 1, master: false, nested: true }],
                 edit: { id: '5:Wishlist BG', name: 'Wishlist BG', count: 1, master: false, nested: true, masterName: 'Auto Layout Master', items: 1,
                         values: { layout: 1, alignH: 2, alignV: 2, padH: 40.2, padV: 29.3, gap: 8, radius: 999 }, list: [{ id: 3, name: 'Key Features:', text: '' }, { id: 2, name: 'Ellipse 1', text: '' }] } });
+            if (mode === 'super') return JSON.stringify({ ok: true, comp: 'Chapter 01 - 01', layers: 1, loose: 0, groups: [{ name: 'Outer Master', items: 2, master: true, nested: false }],
+                edit: { id: '30:Outer Master', name: 'Outer Master', count: 1, master: true, nested: false, masterName: '', items: 2, subMasters: 2, inner: { gap: 23.4, rowGap: 25.2 },
+                        values: { layout: 3, alignH: 1, alignV: 1, padH: 0, padV: 0, gap: 0, radius: 0, rowGap: 40, wrapMode: 1, wrapCount: 2 },
+                        list: [{ id: 29, name: 'Auto Layout Master', text: '' }, { id: 20, name: 'Auto Layout Master 2', text: '' }] } });
             if (mode === 'master') return JSON.stringify({ ok: true, comp: 'Chapter 01 - 01', layers: 1, loose: 0, groups: [{ name: 'Auto Layout Master', items: 9, master: true, nested: false }],
                 edit: { id: '9:Auto Layout Master', name: 'Auto Layout Master', count: 1, master: true, nested: false, masterName: '', items: 9,
                         values: { layout: 3, alignH: 1, alignV: 1, padH: 0, padV: 0, gap: 12, radius: 0, rowGap: 10 }, list: [{ id: 20, name: 'Frame 2147222029 2', text: 'Key Features:' }, { id: 18, name: 'Frame 2147222030', text: 'Contextual Ads' }, { id: 16, name: 'Frame 2147222031', text: 'Proprietary data through RealAssist' }, { id: 14, name: 'Circle badge', text: '' }, { id: 12, name: 'Frame 2147222033', text: 'Next-gen visualization' }] } });
@@ -69,12 +73,15 @@
 
     // ------------------------------------------------------------------ controls
     // EDIT = the selected group (fields show and change ITS values, live); no group selected = defaults for new groups
-    var EDIT = null, LIVE_KEYS = { layout: 1, alignH: 1, alignV: 1, padH: 1, padV: 1, gap: 1, radius: 1, rowGap: 1, wrapW: 1, wrapMode: 1, wrapCount: 1 };
-    function val(k) { return (EDIT && LIVE_KEYS[k] && EDIT.values[k] !== undefined) ? EDIT.values[k] : S[k]; }
+    var EDIT = null, LIVE_KEYS = { layout: 1, alignH: 1, alignV: 1, padH: 1, padV: 1, gap: 1, radius: 1, rowGap: 1, wrapW: 1, wrapMode: 1, wrapCount: 1, innerGap: 1, innerRowGap: 1 };
+    function val(k) {
+        if (k === 'innerGap' || k === 'innerRowGap') return (EDIT && EDIT.inner) ? EDIT.inner[k === 'innerGap' ? 'gap' : 'rowGap'] : undefined;
+        return (EDIT && LIVE_KEYS[k] && EDIT.values[k] !== undefined) ? EDIT.values[k] : S[k];
+    }
     var liveT = {};
     function change(k, v, now) {
         if (EDIT && LIVE_KEYS[k]) {
-            EDIT.values[k] = v;
+            if (k === 'innerGap' || k === 'innerRowGap') { if (EDIT.inner) EDIT.inner[k === 'innerGap' ? 'gap' : 'rowGap'] = v; } else EDIT.values[k] = v;
             clearTimeout(liveT[k]);
             liveT[k] = setTimeout(function () {
                 if (busy) return;
@@ -113,7 +120,7 @@
     });
     paintAlign();
 
-    var NUMS = ['padH', 'padV', 'gap', 'radius', 'rowGap', 'margin'];
+    var NUMS = ['padH', 'padV', 'gap', 'radius', 'rowGap', 'innerGap', 'innerRowGap', 'margin'];
     NUMS.forEach(function (k) {
         var el = $(k); if (!el) return;
         el.value = val(k);
@@ -135,7 +142,10 @@
         $('wrapValLbl').innerHTML = wm === 2 ? 'Number of rows' : (wm === 3 ? 'Items per row' : 'Max width <em class="u">px</em>');
         var wv = $('wrapVal');
         if (force || document.activeElement !== wv) wv.value = wm === 4 ? (val('wrapW') || 0) : (val('wrapCount') || 2);
-        $('gapLbl').textContent = m ? 'Gap between pills' : 'Gap between items';
+        var subs = !!(EDIT && EDIT.subMasters);
+        $('gapLbl').textContent = subs ? 'Gap between groups' : (m ? 'Gap between pills' : 'Gap between items');
+        $('rowGapLbl').firstChild.textContent = subs ? 'Row gap between groups ' : 'Row gap ';
+        $('innerGapCell').hidden = $('innerRowGapCell').hidden = !subs;
         paintOrder();
         var tag = $('editTag');
         if (EDIT) {
@@ -149,7 +159,7 @@
     function paintOrder() {
         var list = (EDIT && EDIT.list) || [], node = $('orderNode');
         node.hidden = list.length < 2;
-        $('orderHint').textContent = (EDIT && EDIT.master) ? 'pills, reading order' : 'first \u2192 last';
+        $('orderHint').textContent = (EDIT && EDIT.subMasters) ? 'groups, reading order' : ((EDIT && EDIT.master) ? 'pills, reading order' : 'first \u2192 last');
         var key = list.map(function (x) { return x.id + ':' + x.name + ':' + (x.text || ''); }).join('|');
         if (key === ORDER_KEY || DRAG) return;
         ORDER_KEY = key;
