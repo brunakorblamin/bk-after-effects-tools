@@ -241,19 +241,22 @@
             "  cross = Math.max(cross, hz ? b.h : b.w);",
             "}",
             "var cw = hz ? main : cross, ch = hz ? cross : main;",
-            "// Rows layout: items flow left to right; a new row starts at an item with 'AL Break' on,",
-            "// or (if AL Wrap Width > 0) when the next item doesn't fit, like Figma's Wrap",
-            "var wrap = Math.round(F('AL Layout', 1)) == 3, rows = [], wwV = F('AL Wrap Width', 0);",
-            "if (wrap) {",
-            "  var rg = F('AL Row Gap', gapV) / fy, inner = wwV > 0 ? Math.max(1, wwV - 2 * px) : 1e9, cur = null, mxw = 0;",
+            "// Lines: Horizontal / Wrap flow into ROWS, Vertical flows into COLUMNS.",
+            "// A new line starts after 'AL Per Line' items (0 = no limit); in Wrap also at an item with 'AL Break' on",
+            "// or (AL Wrap Width > 0, in px) when the next item doesn't fit, like Figma's Wrap",
+            "var lay = Math.round(F('AL Layout', 1)), wrap = lay == 3, perN = Math.round(F('AL Per Line', 0)), rows = [], wwV = F('AL Wrap Width', 0);",
+            "var flow = wrap || perN > 0, colMode = flow && lay == 2;",
+            "if (flow) {",
+            "  var rg = F('AL Row Gap', gapV) / (colMode ? fx : fy), inner = (wrap && wwV > 0) ? Math.max(1, wwV - 2 * px) : 1e9, cur = null, mxw = 0;",
             "  for (var k2 = 0; k2 < items.length; k2++) {",
-            "    var b2 = bs[k2], brk = 0; try { brk = items[k2].L.effect('AL Break')(1); } catch (eB) { brk = 0; }",
-            "    if (!cur || (cur.n > 0 && (brk == 1 || cur.w + gap + b2.w > inner + 0.01))) { cur = { w: 0, h: 0, n: 0, top: 0 }; rows.push(cur); }",
-            "    b2.xo = cur.n ? cur.w + gap : 0; b2.row = rows.length - 1; cur.w = b2.xo + b2.w; cur.h = Math.max(cur.h, b2.h); cur.n++;",
+            "    var b2 = bs[k2], brk = 0, ms = colMode ? b2.h : b2.w, cs = colMode ? b2.w : b2.h;",
+            "    if (wrap) { try { brk = items[k2].L.effect('AL Break')(1); } catch (eB) { brk = 0; } }",
+            "    if (!cur || (cur.n > 0 && (brk == 1 || (perN > 0 && cur.n >= perN) || cur.w + gap + ms > inner + 0.01))) { cur = { w: 0, h: 0, n: 0, top: 0 }; rows.push(cur); }",
+            "    b2.xo = cur.n ? cur.w + gap : 0; b2.row = rows.length - 1; cur.w = b2.xo + ms; cur.h = Math.max(cur.h, cs); cur.n++;",
             "    mxw = Math.max(mxw, cur.w);",
             "  }",
             "  var yy = 0; for (var r2 = 0; r2 < rows.length; r2++) { rows[r2].top = yy; yy += rows[r2].h + (r2 < rows.length - 1 ? rg : 0); }",
-            "  cw = wwV > 0 ? inner : mxw; ch = yy;",
+            "  if (colMode) { cw = yy; ch = mxw; } else { cw = (wrap && wwV > 0) ? inner : mxw; ch = yy; }",
             "}",
             "var aH = Math.round(F('AL Align H', 1)), aV = Math.round(F('AL Align V', 2));",
             "var W = (wrap && wwV > 0) ? wwV : ((Math.round(F('AL Width Mode', 1)) == 2) ? Math.max(F('AL Fixed Width', 200), 0) : cw * fx + 2 * pxV);",
@@ -267,8 +270,10 @@
             "var x0 = (aH == 1) ? iL : (aH == 3 ? iR - cw : (iL + iR) / 2 - cw / 2);",
             "var y0 = (aV == 1) ? iT : (aV == 3 ? iB - ch : (iT + iB) / 2 - ch / 2);",
             "function place(k) {",
-            "  if (wrap) { var bw = bs[k], rw = rows[bw.row], sx0 = (aH == 1) ? iL : (aH == 3 ? iR - rw.w : (iL + iR) / 2 - rw.w / 2);",
+            "  if (flow && !colMode) { var bw = bs[k], rw = rows[bw.row], sx0 = (aH == 1) ? iL : (aH == 3 ? iR - rw.w : (iL + iR) / 2 - rw.w / 2);",
             "    return [sx0 + bw.xo, y0 + rw.top + ((aV == 1) ? 0 : (aV == 3 ? rw.h - bw.h : (rw.h - bw.h) / 2))]; }",
+            "  if (colMode) { var bc = bs[k], rc = rows[bc.row], sy0 = (aV == 1) ? iT : (aV == 3 ? iB - rc.w : (iT + iB) / 2 - rc.w / 2);",
+            "    return [x0 + rc.top + ((aH == 1) ? 0 : (aH == 3 ? rc.h - bc.w : (rc.h - bc.w) / 2)), sy0 + bc.xo]; }",
             "  var c = 0;",
             "  for (var j = 0; j < k; j++) { var mj = hz ? bs[j].w : bs[j].h; if (mj > 0.01) c += mj + gap; }",
             "  var b = bs[k];",
@@ -387,6 +392,7 @@
         if (getFx(bg, "AL Origin") === null) { ensureFx(bg, "ADBE Point Control", "AL Origin"); setFx(bg, "AL Origin", [0, 0]); }
         if (getFx(bg, "AL Row Gap") === null) { ensureFx(bg, "ADBE Slider Control", "AL Row Gap"); setFx(bg, "AL Row Gap", 12); }
         if (getFx(bg, "AL Wrap Width") === null) { ensureFx(bg, "ADBE Slider Control", "AL Wrap Width"); setFx(bg, "AL Wrap Width", 0); }
+        if (getFx(bg, "AL Per Line") === null) { ensureFx(bg, "ADBE Slider Control", "AL Per Line"); setFx(bg, "AL Per Line", 0); }
         if (getFx(bg, "AL Lock Layout") === null) {
             ensureFx(bg, "ADBE Checkbox Control", "AL Lock Layout");
             ensureFx(bg, "ADBE Slider Control", "AL Lock Frame");
@@ -430,6 +436,8 @@
                 if (S.rowGap !== undefined) setFx(bg, "AL Row Gap", S.rowGap);
                 if (S.wrapW !== undefined) setFx(bg, "AL Wrap Width", S.wrapW);
             } else setFx(bg, "AL Layout", S.layout);
+            if (S.perLine !== undefined) { if (getFx(bg, "AL Per Line") === null) ensureFx(bg, "ADBE Slider Control", "AL Per Line"); setFx(bg, "AL Per Line", S.perLine); }
+            if (S.rowGap !== undefined && getFx(bg, "AL Row Gap")) setFx(bg, "AL Row Gap", S.rowGap);
         }
         setFx(bg, "AL Align H", S.alignH);
         setFx(bg, "AL Align V", S.alignV);
@@ -1529,7 +1537,7 @@
 
     // ---------------------------------------------------------------- live editing from the panel
     var LIVE = { layout: "AL Layout", alignH: "AL Align H", alignV: "AL Align V", padH: "AL Padding H", padV: "AL Padding V",
-                 gap: "AL Gap", radius: "AL Radius", rowGap: "AL Row Gap", wrapW: "AL Wrap Width" };
+                 gap: "AL Gap", radius: "AL Radius", rowGap: "AL Row Gap", wrapW: "AL Wrap Width", perLine: "AL Per Line" };
     function groupValues(bg) {
         var v = {};
         for (var k in LIVE) if (LIVE.hasOwnProperty(k)) { var x = fxVal(bg, LIVE[k]); if (x !== null) v[k] = Math.round(x * 100) / 100; }
@@ -1554,16 +1562,10 @@
             try {
                 for (var i = 0; i < gs.length; i++) {
                     var g = gs[i], isMaster = Math.round(fxVal(g, "AL Layout") || 1) === 3;
-                    if ((a.key === "rowGap" || a.key === "wrapW") && !getFx(g, LIVE[a.key])) {   // older groups: add the wrap controls
+                    if ((a.key === "rowGap" || a.key === "wrapW" || a.key === "perLine") && !getFx(g, LIVE[a.key])) {   // older groups: add the wrap controls
                         ensureFx(g, "ADBE Slider Control", LIVE[a.key]); setFx(g, LIVE[a.key], a.key === "rowGap" ? 12 : 0);
                     }
-                    if (a.key === "layout" && a.value === 3) {
-                        setLayoutWrap(g);
-                        if (!isMaster && !(fxVal(g, "AL Wrap Width") > 0)) {     // a group starts wrapping at its current width
-                            var cw0 = g.sourceRectAtTime(t, false).width;
-                            if (cw0 > 1) setFx(g, "AL Wrap Width", Math.round(cw0));
-                        }
-                    }
+                    if (a.key === "layout" && a.value === 3) setLayoutWrap(g);
                     if (a.key === "alignH" || a.key === "alignV") {
                         // alignment also picks which side of the box sits on the layer's position:
                         // offset the box by exactly that much (AL Origin), so the group doesn't move

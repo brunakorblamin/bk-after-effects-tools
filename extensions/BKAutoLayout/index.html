@@ -59,8 +59,9 @@
             <div class="cell"><span class="unit">Padding V</span><input id="padV" class="field num" type="number" step="1"></div>
             <div class="cell"><span id="gapLbl" class="unit" title="Space between the things inside one group or pill (text, icon...). The space between pills is set on the master group.">Gap between items</span><input id="gap" class="field num" type="number" step="1"></div>
             <div class="cell"><span class="unit">Radius</span><input id="radius" class="field num" type="number" step="1" title="999 = pill"></div>
-            <div id="rowGapCell" class="cell" hidden><span class="unit" title="Space between the rows">Row gap</span><input id="rowGap" class="field num" type="number" step="1"></div>
-            <div id="wrapCell" class="cell" hidden><span class="unit" title="Width where items move to the next row. 0 = rows break only where you set them (like a master).">Wrap at</span><input id="wrapW" class="field num" type="number" step="1" min="0"></div>
+            <div id="perLineCell" class="cell"><span id="perLineLbl" class="unit" title="How many items before a new line starts. 0 = no limit (all in one line).">Items per row <em class="u">0 = no limit</em></span><input id="perLine" class="field num" type="number" step="1" min="0"></div>
+            <div id="rowGapCell" class="cell" hidden><span id="rowGapLbl" class="unit" title="Space between the lines">Row gap <em class="u">px</em></span><input id="rowGap" class="field num" type="number" step="1"></div>
+            <div id="wrapCell" class="cell" hidden><span class="unit" title="Wrap: also start a new row when the next item would make the row wider than this. 0 = off.">Max width <em class="u">px &middot; 0 = off</em></span><input id="wrapW" class="field num" type="number" step="1" min="0"></div>
           </div>
         </div>
       </div>

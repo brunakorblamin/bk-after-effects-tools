@@ -7,7 +7,7 @@
 
     // ------------------------------------------------------------------ settings (kept between sessions)
     var DEFAULTS = {
-        layout: 1, alignH: 1, alignV: 2, padH: 24, padV: 12, gap: 8, radius: 999, rowGap: 12, wrapW: 0,
+        layout: 1, alignH: 1, alignV: 2, padH: 24, padV: 12, gap: 8, radius: 999, rowGap: 12, wrapW: 0, perLine: 0,
         bgMode: 0, usePreset: true, visible: true, stable: true,
         margin: 12, direction: 1,
         collapsed: { row: true, more: true }
@@ -69,7 +69,7 @@
 
     // ------------------------------------------------------------------ controls
     // EDIT = the selected group (fields show and change ITS values, live); no group selected = defaults for new groups
-    var EDIT = null, LIVE_KEYS = { layout: 1, alignH: 1, alignV: 1, padH: 1, padV: 1, gap: 1, radius: 1, rowGap: 1, wrapW: 1 };
+    var EDIT = null, LIVE_KEYS = { layout: 1, alignH: 1, alignV: 1, padH: 1, padV: 1, gap: 1, radius: 1, rowGap: 1, wrapW: 1, perLine: 1 };
     function val(k) { return (EDIT && LIVE_KEYS[k] && EDIT.values[k] !== undefined) ? EDIT.values[k] : S[k]; }
     var liveT = {};
     function change(k, v, now) {
@@ -113,19 +113,22 @@
     });
     paintAlign();
 
-    var NUMS = ['padH', 'padV', 'gap', 'radius', 'rowGap', 'wrapW', 'margin'];
+    var NUMS = ['padH', 'padV', 'gap', 'radius', 'perLine', 'rowGap', 'wrapW', 'margin'];
     NUMS.forEach(function (k) {
         var el = $(k); if (!el) return;
         el.value = val(k);
-        el.addEventListener('input', function () { var v = parseFloat(String(el.value).replace(',', '.')); if (!isNaN(v)) change(k, v); });
+        el.addEventListener('input', function () { var v = parseFloat(String(el.value).replace(',', '.')); if (!isNaN(v)) { change(k, v); if (k === 'perLine') paintFields(); } });
     });
     // show the selected group (or the defaults) in every field
     function paintFields(force) {
         NUMS.forEach(function (k) { var el = $(k); if (el && (force || document.activeElement !== el) && val(k) !== undefined) el.value = val(k); });
         segPainters.forEach(function (f) { f(); });
         paintAlign();
-        var m = !!(EDIT && EDIT.master), wrap = Math.round(val('layout')) === 3;
-        $('rowGapCell').hidden = !wrap;
+        var m = !!(EDIT && EDIT.master), lay = Math.round(val('layout')), wrap = lay === 3, per = +val('perLine') || 0;
+        var cols = lay === 2;                                    // Vertical flows into columns
+        $('perLineLbl').firstChild.textContent = cols ? 'Items per column ' : 'Items per row ';
+        $('rowGapLbl').firstChild.textContent = cols ? 'Column gap ' : 'Row gap ';
+        $('rowGapCell').hidden = !(wrap || per > 0);
         $('wrapCell').hidden = !wrap;
         $('gapLbl').textContent = m ? 'Gap between pills' : 'Gap between items';
         paintOrder();
@@ -233,7 +236,7 @@
         if (!EDIT) { toast('Select a group: its spacing and alignment become the default for new groups.', false); return; }
         ['padH', 'padV', 'gap', 'radius', 'alignH', 'alignV'].forEach(function (k) { if (EDIT.values[k] !== undefined) S[k] = EDIT.values[k]; });
         if (!EDIT.master && EDIT.values.layout) S.layout = EDIT.values.layout;
-        ['rowGap', 'wrapW'].forEach(function (k) { if (EDIT.values[k] !== undefined) S[k] = EDIT.values[k]; });
+        ['rowGap', 'wrapW', 'perLine'].forEach(function (k) { if (EDIT.values[k] !== undefined) S[k] = EDIT.values[k]; });
         save();
         toast('Saved as default for new groups', true);
     });
@@ -341,7 +344,7 @@
     function settings() {
         return {
             layout: S.layout, alignH: S.alignH, alignV: S.alignV,
-            padH: S.padH, padV: S.padV, gap: S.gap, radius: S.radius, rowGap: S.rowGap, wrapW: S.wrapW,
+            padH: S.padH, padV: S.padV, gap: S.gap, radius: S.radius, rowGap: S.rowGap, wrapW: S.wrapW, perLine: S.perLine,
             bgMode: S.bgMode, visible: !!S.visible, stable: !!S.stable, usePreset: !!S.usePreset,
             margin: S.margin, direction: S.direction
         };
