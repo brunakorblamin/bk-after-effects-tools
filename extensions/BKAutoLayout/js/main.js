@@ -30,6 +30,16 @@
             window.__adobe_cep__.evalScript(code, function (r) { resolve(r); });
         });
     }
+    // AE keeps the host script from the first time the panel loaded in this session, even after the
+    // panel is closed. Load the installed file again every time the panel opens, so updates apply at once.
+    if (inCEP) {
+        try {
+            var ext = decodeURIComponent(String(window.__adobe_cep__.getSystemPath('extension')));
+            ext = ext.replace(/^file:\/*/i, '');
+            if (!/^[A-Za-z]:/.test(ext) && ext.charAt(0) !== '/') ext = '/' + ext;
+            window.__adobe_cep__.evalScript('try{$.evalFile(new File(' + JSON.stringify(ext + '/host/autolayout.jsx') + '));"ok"}catch(e){e.toString()}', function () { });
+        } catch (eL) { }
+    }
     function jsxJSON(code) {
         return jsx(code).then(function (r) {
             try { return JSON.parse(r); } catch (e) { return { ok: false, messages: ['After Effects said: ' + r] }; }
