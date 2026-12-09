@@ -83,11 +83,12 @@ Figma-style auto layout for text, icons and shapes.
 
 An ease library, like Flow: draw a curve, apply it to keyframes, and keep your eases organised.
 
-- **Curve:** drag the two handles (Shift snaps them flat), or type / paste `cubic-bezier` values. The orange dot previews the motion. Hide the graph with the eye icon when you only need the library.
+- **Curve:** drag the two handles (Shift snaps them flat), or type / paste `cubic-bezier` values. The copy button copies all four in one line (`0.45, 0.00, 0.06, 1.00`). The orange dot previews the motion. The slider in the header makes the graph bigger or smaller; the eye icon hides it when you only need the library.
 - **Apply** puts the curve on the selected keyframes: every span between selected neighbours, or both sides of a single key. Works on any property (position follows its motion path). **Read** loads the ease of the selected keys back into the editor.
 - **Library:** every ease is a card with its curve and name (or a compact list). **Favorites** and **General** are always there; add a **folder per project** with the + tab.
 - **★** keeps an ease in Favorites. The small **+** on a card saves it in General or any folder (an ease can live in several), and renames, duplicates or deletes it. You can also drag a card onto a tab.
 - **Save curve (+)** stores the curve in the editor where you want it. Double-click any card to apply it straight away.
+- **Coming from Flow?** The first time BK Ease opens it brings in your Flow libraries (General, plus a folder per extra library). Run it again from the ⋯ menu → Import from Flow, or Import a `.flow` file.
 - **Export / Import** your library as a `.json` file to back it up or share it.
 
 ## BK Render

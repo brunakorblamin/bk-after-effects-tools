@@ -195,12 +195,35 @@
             return str({ ok: true, path: f.fsName });
         } catch (e) { return str({ ok: false, messages: [e.toString()] }); }
     };
+
+    // ---------------------------------------------------------------- Flow libraries (.flow files = JSON [{name, curve:[x1,y1,x2,y2]}])
+    // Flow keeps them under the user's Application Support / AppData folder, in Aescripts/...
+    $.global.BKEZ_flowLibs = function () {
+        try {
+            var roots = [Folder.userData.fsName + "/Aescripts", Folder.userData.fsName + "/aescripts", Folder.myDocuments.fsName + "/Flow"], out = [], seen = {};
+            function walk(f, depth) {
+                if (depth > 5 || !f.exists) return;
+                var items = f.getFiles(), i;
+                for (i = 0; i < items.length; i++) {
+                    var it = items[i];
+                    if (it instanceof Folder) walk(it, depth + 1);
+                    else if (/\.flow$/i.test(it.name) && !seen[it.fsName]) {
+                        seen[it.fsName] = true;
+                        it.encoding = "UTF-8"; it.open("r"); var txt = it.read(); it.close();
+                        out.push({ lib: decodeURI(it.name).replace(/\.flow$/i, ""), file: it.fsName, data: txt });
+                    }
+                }
+            }
+            for (var r = 0; r < roots.length; r++) walk(new Folder(roots[r]), 0);
+            return str({ ok: true, libs: out, looked: roots });
+        } catch (e) { return str({ ok: false, messages: [e.toString()] }); }
+    };
     $.global.BKEZ_import = function () {
         try {
-            var f = File.openDialog("Open a BK Ease library (.json)", "JSON:*.json");
+            var f = File.openDialog("Open a BK Ease library (.json) or a Flow library (.flow)", function (x) { return x instanceof Folder || /\.(json|flow)$/i.test(x.name); });
             if (!f) return str({ ok: false, cancelled: true });
             f.encoding = "UTF-8"; f.open("r"); var s = f.read(); f.close();
-            return str({ ok: true, data: s });
+            return str({ ok: true, data: s, name: decodeURI(f.name) });
         } catch (e) { return str({ ok: false, messages: [e.toString()] }); }
     };
 

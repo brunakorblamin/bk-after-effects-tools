@@ -67,7 +67,9 @@ body.has-anim.anim-on .brand .hero-anim { display: block; }
 #curveSec.curve-hidden .graph-wrap { display: none; }
 #curveSec.curve-hidden .vals { margin-top: 0; }
 
-.vals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin-top: 0.55rem; }
+.vals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 0.5rem; margin-top: 0.55rem; align-items: end; }
+.vals .copy { margin-bottom: 0.05rem; }
+.vals .copy.done { color: var(--accent); }
 .vals label { display: flex; flex-direction: column; gap: 0.05rem; min-width: 0; }
 .vals span { color: var(--faint); font-size: 0.8rem; padding-left: 0.25rem; }
 .vals .field.num { width: 100%; min-width: 0; font-size: 1rem; font-variant-numeric: tabular-nums; }
@@ -206,3 +208,25 @@ body.busy .apply { background: var(--busy); color: #fff; }
 .tip b { color: #fff; font-weight: 600; font-size: 1rem; }
 .tip i { font-style: normal; color: var(--accent); font-size: 0.88rem; }
 .tip i:empty { display: none; }
+
+/* ---------- curve size slider (in the Curve header) ---------- */
+.rng.size {
+  width: 5.5rem; height: 0.25rem; margin: 0 0.3rem 0 0; flex: none;
+  -webkit-appearance: none; appearance: none; border-radius: 0.2rem; outline: none; cursor: pointer;
+  background: linear-gradient(90deg, var(--accent) var(--v, 50%), #444 var(--v, 50%));
+}
+.rng.size::-webkit-slider-thumb { -webkit-appearance: none; width: 0.95rem; height: 0.95rem; border-radius: 50%; background: #fff; border: 0.18rem solid var(--bg); box-shadow: 0 0 0 1px #fff; }
+.rng.size::-webkit-slider-thumb:hover { box-shadow: 0 0 0 1px #fff, 0 0 0 0.3rem var(--accent-ring); }
+#curveSec.curve-hidden .rng.size { display: none; }
+#curveSec.collapsed .rng.size, #curveSec.collapsed #toggleCurve { display: none; }
+
+/* ---------- responsive: narrow panels ---------- */
+@media (max-width: 250px) {
+  .vals { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
+  .vals .copy { grid-column: 3; grid-row: 1; }
+  .apply em { display: none; }
+  .rng.size { width: 3.6rem; }
+  .cards { grid-template-columns: repeat(auto-fill, minmax(5.2rem, 1fr)); }
+}
+/* wide panels: the graph doesn't grow forever */
+@media (min-width: 520px) { .graph-wrap { max-height: 70vh; } }

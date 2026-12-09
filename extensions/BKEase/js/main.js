@@ -52,6 +52,7 @@
     function mock(code) {
         if (code.indexOf('BKEZ_info') === 0) return JSON.stringify({ ok: true, comp: 'Main', keys: 4, props: 2 });
         if (code.indexOf('BKEZ_read') === 0) return JSON.stringify({ ok: true, bez: [0.2, 0.9, 0.3, 1], from: 'Position' });
+        if (code.indexOf('BKEZ_flowLibs') === 0) return JSON.stringify({ ok: true, libs: [{ lib: 'user', data: JSON.stringify([{ name: 'Snappy', curve: [0.45, 0, 0.06, 1] }, { name: 'Expo Out', curve: [0.16, 1, 0.3, 1] }]) }, { lib: 'user_Client X', data: JSON.stringify([{ name: 'Brand pop', curve: [0.3, 1.4, 0.5, 1] }]) }] });
         if (code.indexOf('BKEZ_apply') === 0) return JSON.stringify({ ok: true, segments: 2, props: 2, messages: [] });
         return JSON.stringify({ ok: false, messages: ['Preview mode: open the panel inside After Effects.'] });
     }
@@ -174,6 +175,31 @@
         var t = (e.clipboardData || window.clipboardData).getData('text') || '', m = t.match(/-?\d*\.?\d+/g);
         if (m && m.length >= 4) { e.preventDefault(); cur.bez = [+m[0], +m[1], +m[2], +m[3]].map(r3); cur.bez[0] = Math.max(0, Math.min(1, cur.bez[0])); cur.bez[2] = Math.max(0, Math.min(1, cur.bez[2])); edited(); play(); }
     });
+    // copy all four values: "0.45, 0.00, 0.06, 1.00"
+    function copyText(t) {
+        var ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;left:-999px;top:0;opacity:0';
+        document.body.appendChild(ta); ta.select(); var ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        ta.remove();
+        if (!ok && navigator.clipboard) { navigator.clipboard.writeText(t); ok = true; }
+        return ok;
+    }
+    $('copyBtn').addEventListener('click', function () {
+        var t = cur.bez.map(function (v) { return (+v).toFixed(2); }).join(', ');
+        toast(copyText(t) ? 'Copied ' + t : 'Could not copy', true);
+        var b = $('copyBtn'); b.classList.add('done'); setTimeout(function () { b.classList.remove('done'); }, 900);
+    });
+
+    // graph size slider
+    function paintSize() {
+        var v = D.graphSize || 100, r = $('sizeRng');
+        r.value = v; r.style.setProperty('--v', ((v - 50) / 100 * 100) + '%');
+        wrap.style.aspectRatio = (1.25 * 100 / v).toFixed(3) + ' / 1';
+        drawCurve();
+    }
+    $('sizeRng').addEventListener('input', function () { D.graphSize = +this.value; paintSize(); });
+    $('sizeRng').addEventListener('change', save);
+
     // little preview: a dot travelling with the curve
     var playT = null;
     function play() {
@@ -450,13 +476,15 @@
             h += '<button class="mi" data-f="left">' + ico('i-list') + 'Move folder left</button>';
             h += '<button class="mi danger" data-f="del">' + ico('i-trash') + 'Delete folder <span class="ck" style="color:#777">eases stay in General</span></button>';
         }
-        h += '<div class="sep"></div><button class="mi" data-f="reset">' + ico('i-grid') + 'Restore the starter eases</button>';
+        h += '<div class="sep"></div><button class="mi" data-f="flow">' + ico('i-read') + 'Import from Flow</button>';
+        h += '<button class="mi" data-f="reset">' + ico('i-grid') + 'Restore the starter eases</button>';
         var anchor = $('folderMenuBtn');
         openPop(anchor, h, function (p) {
             p.addEventListener('click', function (ev) {
                 var b = ev.target.closest('.mi'); if (!b) return;
                 var a = b.getAttribute('data-f');
                 if (a === 'new') return askFolder(anchor, null);
+                if (a === 'flow') { closePop(); importFromFlow(false); return; }
                 if (a === 'rename') return askName(anchor, 'Rename folder', f.name, function (n) { f.name = n; save(); paintLib(); });
                 if (a === 'left') { var i = D.folders.indexOf(f); if (i > 0) { D.folders.splice(i, 1); D.folders.splice(i - 1, 0, f); save(); paintLib(); } return; }
                 if (a === 'del') {
@@ -472,6 +500,53 @@
         });
     });
 
+    // ------------------------------------------------------------------ Flow libraries -> BK Ease
+    // a .flow file is JSON: [{name, curve:[x1,y1,x2,y2]}] (old Flow: [[name, curve]])
+    function flowList(txt) {
+        var d; try { d = JSON.parse(txt); } catch (e) { return null; }
+        if (d && !(d instanceof Array) && d.curves) d = d.curves;
+        if (!(d instanceof Array)) return null;
+        var out = [];
+        d.forEach(function (c) {
+            var name = c && (c.name || c[0]), b = c && (c.curve || c.bezier || c[1]);
+            if (!b || b.length !== 4) return;
+            b = b.map(Number); if (b.some(isNaN)) return;
+            out.push({ name: String(name || 'Flow ease'), bez: b.map(r3) });
+        });
+        return out;
+    }
+    function mergeFlow(libs) {          // every Flow ease goes to General; several libraries also get a folder each
+        var have = {}, nE = 0, nF = 0;
+        D.eases.forEach(function (e) { have['n|' + e.name.toLowerCase() + '|' + e.bez.map(r3).join(',')] = e; });
+        var lists = libs.map(function (l) { return { lib: l.lib, list: flowList(l.data) || [] }; }).filter(function (l) { return l.list.length; });
+        var many = lists.length > 1;
+        lists.forEach(function (l) {
+            var fid = null;
+            if (many) {
+                var nm = l.lib.replace(/^user(?=$|[_ -])[_ -]*/i, '').replace(/[_-]+/g, ' ').trim() || 'Flow';
+                var same = null; D.folders.forEach(function (f) { if (f.name === nm) same = f; });
+                if (same) fid = same.id; else { var f = { id: uid(), name: nm }; D.folders.push(f); fid = f.id; nF++; }
+            }
+            l.list.forEach(function (c) {
+                var k = 'n|' + c.name.toLowerCase() + '|' + c.bez.join(','), mine = have[k] || null;
+                if (!mine) { mine = { id: uid(), name: c.name, bez: c.bez.slice(), fav: false, folders: ['general'] }; D.eases.push(mine); have[k] = mine; nE++; }
+                else if (mine.folders.indexOf('general') < 0) mine.folders.push('general');
+                if (fid && mine.folders.indexOf(fid) < 0) mine.folders.push(fid);
+            });
+        });
+        save(); paintLib();
+        return { eases: nE, folders: nF, libs: lists.length };
+    }
+    function importFromFlow(quiet) {
+        return jsxJSON('BKEZ_flowLibs()').then(function (r) {
+            D.flowChecked = true; save();
+            if (!r || !r.ok) { if (!quiet) toast((r && r.messages && r.messages.join('\n')) || 'Could not look for Flow.', false); return; }
+            if (!r.libs || !r.libs.length) { if (!quiet) toast('No Flow libraries found on this computer.\nIn Flow, export your library (.flow) and use Import here.', false); return; }
+            var m = mergeFlow(r.libs);
+            if (m.eases || !quiet) { D.tab = 'general'; save(); paintLib(); toast('From Flow: ' + m.eases + ' eases' + (m.folders ? ', ' + m.folders + ' folders' : '') + (m.eases ? '' : ' (all already here)'), true); }
+        });
+    }
+
     // ------------------------------------------------------------------ import / export
     $('exportBtn').addEventListener('click', function () {
         var data = JSON.stringify({ bkease: 1, eases: D.eases, folders: D.folders }, null, 1);
@@ -480,6 +555,10 @@
     $('importBtn').addEventListener('click', function () {
         jsxJSON('BKEZ_import()').then(function (r) {
             if (!r || !r.ok) { if (!(r && r.cancelled)) toast((r && r.messages && r.messages.join('\n')) || 'Could not open.', false); return; }
+            if (/\.flow$/i.test(r.name || '') || (flowList(r.data) && !/"bkease"/.test(r.data))) {
+                var fm = mergeFlow([{ lib: (r.name || 'Flow').replace(/\.flow$/i, ''), data: r.data }]);
+                toast('From Flow: ' + fm.eases + ' eases' + (fm.eases ? '' : ' (all already here)'), true); return;
+            }
             var d; try { d = JSON.parse(r.data); } catch (e) { toast('That file is not a BK Ease library.', false); return; }
             var map = {}, nF = 0, nE = 0;
             (d.folders || []).forEach(function (f) {
@@ -516,16 +595,18 @@
         preview: ['Preview', 'The dot travels with this ease. Hover or click to replay.', ''],
         apply: ['Apply', 'Puts this curve on the selected keyframes. One key selected: both sides of it.', 'Double-click any ease in the library to apply it directly'],
         read: ['Read from keys', 'Loads the ease of the selected keyframes into the editor, so you can tweak or save it.', ''],
+        copy: ['Copy values', 'Copies the four numbers in one line, like 0.45, 0.00, 0.06, 1.00. Paste them into any value field here to load a curve.', ''],
+        size: ['Curve size', 'Makes the graph taller or shorter.', ''],
         save: ['Save curve', 'Saves the curve in General or any project folder, and optionally Favorites.', ''],
         view: ['Cards / list', 'Switch between curve cards and a compact list of names.', ''],
-        folderMenu: ['Folder options', 'New folder, rename or delete the folder you’re in, restore the starter eases.', ''],
+        folderMenu: ['Folder options', 'New folder, rename or delete the folder you’re in, import your Flow libraries, restore the starter eases.', ''],
         tabFav: ['Favorites', 'Your quick-access eases. Star any ease to add it.', 'Drag a card here to favorite it'],
         tabGeneral: ['General', 'Eases for every project.', 'Drag a card here to add it'],
         tabFolder: ['Project folder', 'Eases saved for this project.', 'Drag a card here to add it'],
         newFolder: ['New folder', 'A folder for a project’s eases.', ''],
         cardAdd: ['Save to…', 'Add this ease to General, Favorites or a project folder. Also rename, duplicate or delete.', ''],
         star: ['Favorite', 'Star it to keep it in Favorites.', ''],
-        'import': ['Import', 'Adds eases and folders from a BK Ease .json file (nothing is replaced).', ''],
+        'import': ['Import', 'Adds eases from a BK Ease .json or a Flow .flow file (nothing is replaced).', ''],
         'export': ['Export', 'Saves your whole library as a .json file, to back up or share.', '']
     };
     var tipEl = $('tip'), tipT = null, tipFor = null;
@@ -550,6 +631,7 @@
     document.addEventListener('mousedown', hideTip);
 
     // ------------------------------------------------------------------ go
-    paintCurveToggle(); drawCurve(); paintLib(); refreshInfo(true);
+    paintCurveToggle(); paintSize(); paintLib(); refreshInfo(true);
+    if (!D.flowChecked && inCEP) importFromFlow(true);   // first time: bring in what you have in Flow
     setTimeout(drawCurve, 50);
 })();
