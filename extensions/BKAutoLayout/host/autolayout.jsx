@@ -1563,6 +1563,22 @@
         }
         try { walk(L); } catch (eW) { }
     }
+
+    // move a layer by (dx, dy) comp pixels, through its parents' scale; keyframes all shift together
+    function nudgeLayerComp(L, d, t) {
+        var f = L.parent ? compScale(L.parent, t) : [1, 1];
+        var px = d[0] / (Math.abs(f[0]) > 1e-6 ? f[0] : 1), py = d[1] / (Math.abs(f[1]) > 1e-6 ? f[1] : 1);
+        var tr = L.transform;
+        function sh(prop, dl) {
+            if (prop.numKeys > 0) { for (var k = 1; k <= prop.numKeys; k++) { var kv = prop.keyValue(k); prop.setValueAtKey(k, addTo(kv, dl)); } }
+            else prop.setValue(addTo(prop.value, dl));
+        }
+        function addTo(v, dl) { if (typeof v === "number") return v + dl[0]; var o = v.slice(0); o[0] += dl[0]; o[1] += dl[1]; return o; }
+        try {
+            if (tr.position.dimensionsSeparated) { sh(tr.xPosition, [px]); sh(tr.yPosition, [py]); }
+            else sh(tr.position, [px, py]);
+        } catch (e) { }
+    }
     function release() {
         var comp = activeComp(); if (!comp) return;
         var sel = comp.selectedLayers, t = comp.time, tops = [], seen = {}, i, k;
@@ -1585,16 +1601,39 @@
                     try { if (cp.expression && cp.expression.indexOf(TAG) === 0) props.push(cp); } catch (eC) { }
                 }
             }
+            var seenB = [];                                                                                                           // 0) where it all is on screen
+            for (i = 0; i < layers.length; i++) { try { var b0 = compBounds(layers[i], t); seenB.push([(b0.l + b0.r) / 2, (b0.t + b0.b) / 2]); } catch (eB) { seenB.push(null); } }
             var vals = [];
             for (i = 0; i < props.length; i++) { try { vals.push(props[i].valueAtTime(t, false)); } catch (eV) { vals.push(null); } }   // 1) read all
             for (i = 0; i < props.length; i++) {                                                                                      // 2) bake
-                try { props[i].expression = ""; if (props[i].numKeys === 0 && vals[i] !== null) props[i].setValue(vals[i]); } catch (eS) { }
+                try {
+                    var pr = props[i], raw = null;
+                    if (pr.numKeys > 0 && vals[i] !== null) { try { raw = pr.valueAtTime(t, true); } catch (eR) { raw = null; } }
+                    pr.expression = "";
+                    if (vals[i] === null) continue;
+                    if (pr.numKeys === 0) pr.setValue(vals[i]);
+                    else if (raw !== null && typeof raw !== "object" || (raw && raw.length)) {   // keep the animation, offset to where it was
+                        for (var kk = 1; kk <= pr.numKeys; kk++) {
+                            var kv = pr.keyValue(kk);
+                            if (typeof kv === "number") pr.setValueAtKey(kk, kv + (vals[i] - raw));
+                            else { var nv = kv.slice(0); for (var dd = 0; dd < nv.length && dd < vals[i].length; dd++) nv[dd] += vals[i][dd] - raw[dd]; pr.setValueAtKey(kk, nv); }
+                        }
+                    }
+                } catch (eS) { }
             }
             for (i = 0; i < layers.length; i++) {                                                                                     // 3) clean up
                 removeALEffects(layers[i]);
                 try { if (layers[i].comment && layers[i].comment.indexOf("BKAL:") === 0) layers[i].comment = ""; } catch (eM) { }
             }
             for (k = 1; k <= comp.numLayers; k++) { var D = comp.layer(k); if (!inTree[k] && isBg(D) && inTree[fxVal(D, "AL Previous")]) setFx(D, "AL Previous", 0); }
+            for (i = 0; i < layers.length; i++) {                                                                                     // 4) nothing may have moved: correct any drift
+                if (!seenB[i]) continue;                                                                                              //    (parents come first, so children follow them)
+                try {
+                    var b1 = compBounds(layers[i], t), now = [(b1.l + b1.r) / 2, (b1.t + b1.b) / 2];
+                    var dx = seenB[i][0] - now[0], dy = seenB[i][1] - now[1];
+                    if (Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05) nudgeLayerComp(layers[i], [dx, dy], t);
+                } catch (eF) { }
+            }
         } finally { app.endUndoGroup(); }
     }
 
@@ -1832,7 +1871,9 @@
         var sc = tr.scale.value, rot = 0; try { rot = tr.rotation.value * Math.PI / 180; } catch (eR) { }
         var dx = d[0] * sc[0] / 100, dy = d[1] * sc[1] / 100;
         var px = dx * Math.cos(rot) - dy * Math.sin(rot), py = dx * Math.sin(rot) + dy * Math.cos(rot);
-        var driven = false; try { driven = pos.expressionEnabled && pos.expression && pos.expression.indexOf(TAG) === 0; } catch (eD) { }
+        // placed by its master (nested) or following a previous group: that expression re-places it from its box.
+        // A plain group also carries the chain expression, but with no 'AL Previous' it just uses its own value.
+        var driven = !!(g.parent && isBg(g.parent)) || !!fxVal(g, "AL Previous");
         setFx(g, LIVE[key], val);
         setFx(g, "AL Origin", [0, 0]);
         ap.setValue(nA);
