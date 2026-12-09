@@ -1,5 +1,7 @@
 # BK After Effects Tools
 
+![BK After Effects Tools](docs/bk-tools-cover.png)
+
 Free panels for Adobe After Effects by **Bruna Korb Lamin**: a motion toolkit, Figma-style auto layout and a one-click renderer.
 They share one dark, compact design, scale with the panel width, and every button explains itself on hover.
 
@@ -53,6 +55,8 @@ The installer copies the panels to your user extensions folder and turns on Adob
 
 ## BK Motion Tools
 
+![BK Motion Tools](docs/bk-motion-tools-cover.png)
+
 A motion toolkit in one panel. Hover any button to see what it does and which modifier keys (Shift / Alt / Cmd) change it.
 
 - **Ease:** In / Out / Both sliders that update the selected keyframes live, plus Ease, Hold and Auto bezier.
@@ -65,6 +69,8 @@ GIF export needs ffmpeg (the GIF settings window can install it) and
 *Settings → Scripting & Expressions → Allow Scripts to Write Files and Access Network*.
 
 ## BK Auto Layout
+
+![BK Auto Layout](docs/bk-auto-layout-cover.png)
 
 Figma-style auto layout for text, icons and shapes.
 
@@ -79,6 +85,8 @@ Figma-style auto layout for text, icons and shapes.
 - **Release (keep design):** removes Auto Layout's expressions and effects and deletes the master layers; everything stays exactly where it is.
 
 ## BK Render
+
+![BK Render](docs/bk-render-cover.png)
 
 Renders comps to small, sharp **MP4 (H.264 / H.265), WebM, GIF or ProRes 4444** in one click.
 After Effects renders a lossless file once, then FFmpeg makes every format you picked from it.
