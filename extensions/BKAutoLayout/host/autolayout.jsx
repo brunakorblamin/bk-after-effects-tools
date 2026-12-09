@@ -1789,22 +1789,7 @@
                         keepPlace(g, t, bA);
                         continue;
                     }
-                    if (a.key === "alignH" || a.key === "alignV") {
-                        // alignment also picks which side of the box sits on the layer's position:
-                        // offset the box by exactly that much (AL Origin), so the group doesn't move
-                        var rr = g.sourceRectAtTime(t, false), W = rr.width, H = rr.height;
-                        var off = function (al, size) { al = Math.round(al); return al === 1 ? size / 2 : (al === 3 ? -size / 2 : 0); };
-                        var oldA = fxVal(g, LIVE[a.key]) || 2;
-                        ensureFx(g, "ADBE Point Control", "AL Origin");
-                        var og = fxVal(g, "AL Origin") || [0, 0];
-                        og = [og[0], og[1]];
-                        if (a.key === "alignH") og[0] += off(oldA, W) - off(a.value, W);
-                        else og[1] += off(oldA, H) - off(a.value, H);
-                        setFx(g, LIVE[a.key], a.value);
-                        setFx(g, "AL Origin", og);
-                        if (a.key === "alignH") syncTextJustification(c, g);
-                        continue;
-                    }
+                    if (a.key === "alignH" || a.key === "alignV") { alignKeepPlace(c, g, a.key, a.value, t); continue; }
                     var before = canMove(g) ? boxCenter(g, t) : null;
                     setFx(g, LIVE[a.key], a.value);
                     if (a.key === "layout") syncTextJustification(c, g);
@@ -1814,6 +1799,56 @@
             return str({ ok: true, messages: MSG });
         } catch (e) { return str({ ok: false, messages: [e.toString()] }); }
     };
+
+
+    // Alignment change: the group must not move. The layer's anchor point moves to the aligned side of
+    // the box (left/centre/right, top/middle/bottom) and its position compensates, so on screen only
+    // the anchor changes. The box's size is read from its rectangle (an invisible box has no visible
+    // bounds, so sourceRectAtTime can't be trusted for it).
+    function boxSizeOf(g, t) {
+        var R = findRect(g);
+        if (R) { try { var sz = R.property("ADBE Vector Rect Size").valueAtTime(t, false); if (sz[0] > 0.01 || sz[1] > 0.01) return [sz[0], sz[1]]; } catch (e) { } }
+        var rr = g.sourceRectAtTime(t, false); return [rr.width, rr.height];
+    }
+    function alignKeepPlace(c, g, key, val, t) {
+        var off = function (al, size) { al = Math.round(al); return al === 1 ? size / 2 : (al === 3 ? -size / 2 : 0); };
+        var sz = boxSizeOf(g, t), W = sz[0], H = sz[1];
+        var oH = Math.round(fxVal(g, "AL Align H") || 2), oV = Math.round(fxVal(g, "AL Align V") || 2);
+        var nH = key === "alignH" ? Math.round(val) : oH, nV = key === "alignV" ? Math.round(val) : oV;
+        ensureFx(g, "ADBE Point Control", "AL Origin");
+        var og = fxVal(g, "AL Origin") || [0, 0];
+        // where the box's aligned point lands in the layer, after the change (box itself stays put)
+        var tgt = [og[0] + off(oH, W) - off(nH, W), og[1] + off(oV, H) - off(nV, H)];   // offset from the current anchor
+        var tr = g.transform, ap = tr.anchorPoint, pos = tr.position;
+        var apFree = ap.numKeys === 0 && !(ap.expressionEnabled && ap.expression);
+        if (!apFree) {   // anchor is animated or driven: fall back to offsetting the box only
+            setFx(g, LIVE[key], val); setFx(g, "AL Origin", tgt);
+            if (key === "alignH") syncTextJustification(c, g);
+            return;
+        }
+        var A = ap.value, d = [tgt[0], tgt[1]];                 // anchor moves by d (layer units), AL Origin back to 0
+        var nA = A.slice(0); nA[0] += d[0]; nA[1] += d[1];
+        // the same move in the parent's space (scale + rotation), so the layer doesn't shift
+        var sc = tr.scale.value, rot = 0; try { rot = tr.rotation.value * Math.PI / 180; } catch (eR) { }
+        var dx = d[0] * sc[0] / 100, dy = d[1] * sc[1] / 100;
+        var px = dx * Math.cos(rot) - dy * Math.sin(rot), py = dx * Math.sin(rot) + dy * Math.cos(rot);
+        var driven = false; try { driven = pos.expressionEnabled && pos.expression && pos.expression.indexOf(TAG) === 0; } catch (eD) { }
+        setFx(g, LIVE[key], val);
+        setFx(g, "AL Origin", [0, 0]);
+        ap.setValue(nA);
+        if (!driven) {   // a group placed by a master re-places itself from its box; anything else compensates here
+            var shift = function (prop, delta) {
+                if (prop.numKeys > 0) { for (var k = 1; k <= prop.numKeys; k++) { var kv = prop.keyValue(k); prop.setValueAtKey(k, typeof kv === "number" ? kv + delta[0] : addV(kv, delta)); } }
+                else { var v = prop.value; prop.setValue(typeof v === "number" ? v + delta[0] : addV(v, delta)); }
+            };
+            var addV = function (v, dl) { var o = v.slice(0); o[0] += dl[0]; o[1] += dl[1]; return o; };
+            try {
+                if (pos.dimensionsSeparated) { shift(tr.xPosition, [px]); shift(tr.yPosition, [py]); }
+                else shift(pos, [px, py]);
+            } catch (eS) { }
+        }
+        if (key === "alignH") syncTextJustification(c, g);
+    }
 
     // a group's items in their layout order (AL Item number, then layer order)
     function itemsInOrder(comp, bg) {
