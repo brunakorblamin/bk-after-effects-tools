@@ -575,6 +575,7 @@
     function attachItems(comp, bg, layers, startAt) {
         for (var i = 0; i < layers.length; i++) {
             var L = layers[i];
+            snapshot(L, false);
             ensureFx(L, "ADBE Slider Control", "AL Item");
             setFx(L, "AL Item", startAt + i);
             ensureFx(L, "ADBE Point Control", "AL Nudge");
@@ -778,11 +779,14 @@
         var before = [];
         if (preset) for (i = 0; i < items.length; i++) { var b0 = compBounds(items[i], t); before.push([(b0.l + b0.r) / 2, (b0.t + b0.b) / 2]); }
 
+        if (bg) snapshot(bg, false);
+        for (i = 0; i < items.length; i++) snapshot(items[i], false);
         var herBox = null, madeBg = false;
         if (!bg) {
             madeBg = true;
             bg = comp.layers.addShape();
             bg.name = (items.length === 1 ? items[0].name : "Auto Layout") + " BG";
+            snapshot(bg, true);
             addBox(bg, [0.18, 0.42, 1, 1], S.visible);
         } else {
             var root0 = bg.property("ADBE Root Vectors Group"), alBox = root0.property("AL Box");
@@ -1136,6 +1140,43 @@
         try { setExpr(L.transform.position, EXPR.chain()); } catch (e2) { }
     }
 
+
+    // ---------------------------------------------------------------- original design (for Release)
+    // The first time Auto Layout touches a layer it notes how the layer looked in its Comment field,
+    // so Release can put it back exactly. Layers the panel created are marked 'made' (Release deletes them).
+    var SNAP = "BKAL:";
+    function readSnap(L) {
+        try { var c = L.comment; if (c && c.indexOf(SNAP) === 0) return eval("(" + c.substr(SNAP.length) + ")"); } catch (e) { }
+        return null;
+    }
+    function plainVal(p) {   // a property's own value, if Auto Layout doesn't drive it yet
+        try { if (p.numKeys === 0 && !(p.expressionEnabled && p.expression && p.expression.indexOf(TAG) === 0)) return p.value; } catch (e) { }
+        return null;
+    }
+    function snapshot(L, made) {
+        try { if (readSnap(L)) return; if (L.comment && L.comment !== "") return; } catch (e0) { return; }   // keep a comment of yours
+        var o = { v: 1, made: !!made }, tr = L.transform, i;
+        try { if (L.parent) o.par = L.parent.name; } catch (eP) { }
+        o.idx = L.index;
+        try { if (!tr.position.dimensionsSeparated) o.pos = plainVal(tr.position); } catch (e1) { }
+        o.scale = plainVal(tr.scale); o.anchor = plainVal(tr.anchorPoint);
+        if (L instanceof TextLayer) { try { o.just = L.property("ADBE Text Properties").property("ADBE Text Document").value.justification; } catch (e2) { } }
+        if (L instanceof ShapeLayer && !made) {
+            var root = L.property("ADBE Root Vectors Group"); o.groups = [];
+            for (i = 1; i <= root.numProperties; i++) {
+                var g = root.property(i), gt = null;
+                if (g.matchName === "ADBE Vector Group") {
+                    var T = g.property("ADBE Vector Transform Group");
+                    gt = { p: plainVal(T.property("ADBE Vector Position")), a: plainVal(T.property("ADBE Vector Anchor")), s: plainVal(T.property("ADBE Vector Scale")), r: plainVal(T.property("ADBE Vector Rotation")) };
+                }
+                o.groups.push({ n: g.name, on: g.enabled, t: gt });
+            }
+            var R = findRect(L);
+            if (R) o.rect = { size: plainVal(R.property("ADBE Vector Rect Size")), pos: plainVal(R.property("ADBE Vector Rect Position")), round: plainVal(R.property("ADBE Vector Rect Roundness")) };
+        }
+        try { L.comment = SNAP + str(o); } catch (e3) { }
+    }
+
     // ---------------------------------------------------------------- nest groups in a master
     // Select 2+ groups (e.g. pills) - or the pills' shapes + texts. A master group is made around
     // them in Rows layout, keeping the current rows, gap and row spacing exactly. Changing a
@@ -1289,15 +1330,13 @@
             try { pills[i].parent = null; } catch (e) { }
         }
         var gone = flat.concat(outers);
+        // anything else that was selected comes along - worked out BEFORE deleting (a deleted layer can't even be compared)
+        var goneIdx = {}, rest = [];
+        for (i = 0; i < gone.length; i++) goneIdx[gone[i].index] = true;
+        for (i = 0; i < selMasters.length; i++) goneIdx[selMasters[i].index] = true;
+        for (i = 0; i < units.length; i++) if (!goneIdx[units[i].index]) rest.push(units[i]);
         for (i = 0; i < gone.length; i++) { try { gone[i].parent = null; } catch (e1) { } }
-        for (i = 0; i < gone.length; i++) { try { gone[i].remove(); } catch (e2) { } }
-        var rest = [];                                        // anything else that was selected comes along
-        for (i = 0; i < units.length; i++) {
-            var skip = false;
-            for (j = 0; j < selMasters.length; j++) if (units[i] === selMasters[j]) skip = true;
-            for (j = 0; j < gone.length && !skip; j++) if (units[i] === gone[j]) skip = true;
-            if (!skip) rest.push(units[i]);
-        }
+        for (i = gone.length - 1; i >= 0; i--) { try { gone[i].remove(); } catch (e2) { } }
         return nestUnits(comp, pills.concat(rest), S, t);
     }
     // put groups (or single layers) into one invisible master in Rows layout, keeping their arrangement
@@ -1341,6 +1380,7 @@
 
         var m = comp.layers.addShape();
         m.name = "Auto Layout Master";
+        snapshot(m, true);
         addBox(m, [0.5, 0.5, 0.5, 1], false);
         m.moveAfter(lowest);
         m.transform.position.setValue([u.l, u.t]);   // top-left of the current arrangement
@@ -1477,26 +1517,113 @@
         var parade = fxParade(L);
         for (var i = parade.numProperties; i >= 1; i--) if (parade.property(i).name.indexOf("AL ") === 0) parade.property(i).remove();
     }
+    // Release: back to the design before Auto Layout. Select anything inside a structure: the whole
+    // structure (master, groups, items) is released. Layers the panel made are deleted; your layers get
+    // their original position, size, alignment and shapes back (or, if grouped before this was noted,
+    // stay exactly where they are now).
+    function topGroupOf(L) {
+        var g = groupOf(L); if (!g) return null;
+        var guard = 0;
+        while (g.parent && isBg(g.parent) && guard++ < 32) g = g.parent;
+        return g;
+    }
+    function madeByPanel(L, snap) {
+        if (snap) return !!snap.made;
+        try {
+            if (isMasterBg(L) && L.name.indexOf("Auto Layout Master") === 0) return true;
+            var root = L.property("ADBE Root Vectors Group");
+            return root.numProperties === 1 && root.property(1).name === "AL Box";   // nothing but the panel's box
+        } catch (e) { return false; }
+    }
+    var RESTORED = [];
+    function restoreLayer(comp, L, t) {
+        var snap = readSnap(L);
+        if (madeByPanel(L, snap)) { try { L.remove(); } catch (e0) { } return; }
+        if (snap && snap.idx) RESTORED.push({ L: L, idx: snap.idx });
+        var tr = L.transform, a = tr.anchorPoint.valueAtTime(t, false), cp = toCompPt(L, [a[0], a[1]], t), cs = compScale(L, t);
+        bakeLayer(L, t);                       // every Auto Layout expression becomes a plain value
+        removeALEffects(L);
+        try { L.parent = null; } catch (e1) { }
+        var parentBack = null;                 // the parent it had before Auto Layout (e.g. your null)
+        if (snap && snap.par) {
+            for (var q = 1; q <= comp.numLayers; q++) {
+                var P = comp.layer(q);
+                if (P !== L && P.name === snap.par && !isBg(P) && P.parent !== L) { parentBack = P; break; }
+            }
+            if (parentBack) { try { L.parent = parentBack; } catch (eP) { parentBack = null; } }
+        }
+        if (snap && snap.par && !parentBack) snap.pos = null;   // its parent is gone: stay where it is on screen
+        var pos = tr.position, sc = tr.scale;
+        try {
+            if (pos.numKeys === 0 && !pos.dimensionsSeparated) {
+                var pv = (snap && snap.pos) ? snap.pos : [cp[0], cp[1]];
+                var cur = pos.value; if (cur.length > 2 && pv.length < 3) pv = [pv[0], pv[1], cur[2]];
+                pos.setValue(pv);
+            }
+        } catch (e2) { }
+        try {
+            if (sc.numKeys === 0) {
+                var sv = (snap && snap.scale) ? snap.scale : [cs[0] * 100, cs[1] * 100];
+                var cs0 = sc.value; if (cs0.length > 2 && sv.length < 3) sv = [sv[0], sv[1], cs0[2]];
+                sc.setValue(sv);
+            }
+        } catch (e3) { }
+        if (snap && snap.anchor) { try { if (tr.anchorPoint.numKeys === 0) tr.anchorPoint.setValue(snap.anchor); } catch (e4) { } }
+        if (snap && snap.just !== undefined && L instanceof TextLayer) {
+            try { var st = L.property("ADBE Text Properties").property("ADBE Text Document"); if (st.numKeys === 0) { var d = st.value; d.justification = snap.just; st.setValue(d); } } catch (e5) { }
+        }
+        if (L instanceof ShapeLayer) {
+            var root = L.property("ADBE Root Vectors Group"), hadBox = false, i, j;
+            for (i = root.numProperties; i >= 1; i--) if (root.property(i).name === "AL Box") { root.property(i).remove(); hadBox = true; }
+            for (i = 1; i <= root.numProperties; i++) {
+                var g = root.property(i), o = null;
+                if (snap && snap.groups) for (j = 0; j < snap.groups.length; j++) if (snap.groups[j].n === g.name) o = snap.groups[j];
+                if (o) {
+                    g.enabled = o.on;
+                    if (o.t && g.matchName === "ADBE Vector Group") {
+                        var T = g.property("ADBE Vector Transform Group");
+                        var setT = function (mn, v) { try { var pp = T.property(mn); if (v !== null && v !== undefined && pp.numKeys === 0) pp.setValue(v); } catch (eT) { } };
+                        setT("ADBE Vector Position", o.t.p); setT("ADBE Vector Anchor", o.t.a); setT("ADBE Vector Scale", o.t.s); setT("ADBE Vector Rotation", o.t.r);
+                    }
+                } else if (hadBox) g.enabled = true;   // shapes Auto Layout hid behind its box
+            }
+            if (snap && snap.rect) {
+                var R = findRect(L);
+                if (R) {
+                    var setR = function (mn, v) { try { var pp = R.property(mn); if (v !== null && v !== undefined && pp.numKeys === 0) pp.setValue(v); } catch (eR) { } };
+                    setR("ADBE Vector Rect Size", snap.rect.size); setR("ADBE Vector Rect Position", snap.rect.pos); setR("ADBE Vector Rect Roundness", snap.rect.round);
+                }
+            }
+        }
+        try { if (L.comment && L.comment.indexOf(SNAP) === 0) L.comment = ""; } catch (e6) { }
+    }
+    function releaseTree(comp, bg, t) {
+        for (var k = 1; k <= comp.numLayers; k++) {           // groups chained after this one stop following it
+            var C = comp.layer(k);
+            if (C !== bg && isBg(C) && fxVal(C, "AL Previous") === bg.index) unchainOne(C, t);
+        }
+        var kids = childrenOf(comp, bg);
+        for (var i = 0; i < kids.length; i++) {
+            if (isBg(kids[i])) releaseTree(comp, kids[i], t);  // a group inside: its own items first, then itself
+            else restoreLayer(comp, kids[i], t);
+        }
+        restoreLayer(comp, bg, t);
+    }
     function release() {
         var comp = activeComp(); if (!comp) return;
-        var gs = uniqueGroups(comp.selectedLayers), t = comp.time, i, j, k;
-        if (!gs.length) { alert("Select an auto layout group."); return; }
-        app.beginUndoGroup("Auto Layout: release");
-        for (i = 0; i < gs.length; i++) {
-            var bg = gs[i], kids = childrenOf(comp, bg);
-            for (k = 1; k <= comp.numLayers; k++) {
-                var L = comp.layer(k);
-                if (L !== bg && isBg(L) && fxVal(L, "AL Previous") === bg.index) unchainOne(L, t);
-            }
-            for (j = 0; j < kids.length; j++) {
-                if (isBg(kids[j])) { releaseNestedItem(kids[j], t); continue; } // a nested group keeps its own layout
-                bakeLayer(kids[j], t);
-                removeALEffects(kids[j]);
-            }
-            bakeLayer(bg, t);
-            removeALEffects(bg);
+        var sel = comp.selectedLayers, t = comp.time, tops = [], seen = {}, i;
+        for (i = 0; i < sel.length; i++) {
+            var top = topGroupOf(sel[i]);
+            if (top && !seen[top.index]) { seen[top.index] = true; tops.push(top); }
         }
-        app.endUndoGroup();
+        if (!tops.length) { alert("Select an auto layout group (or anything inside it)."); return; }
+        app.beginUndoGroup("Auto Layout: release");
+        RESTORED = [];
+        try {
+            for (i = 0; i < tops.length; i++) releaseTree(comp, tops[i], t);
+            RESTORED.sort(function (a, b) { return a.idx - b.idx; });          // your original stacking order
+            for (i = 1; i < RESTORED.length; i++) { try { RESTORED[i].L.moveAfter(RESTORED[i - 1].L); } catch (eM) { } }
+        } finally { RESTORED = []; app.endUndoGroup(); }
     }
 
 
