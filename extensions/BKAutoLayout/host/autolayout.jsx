@@ -1541,9 +1541,25 @@
                     var g = gs[i], isMaster = Math.round(fxVal(g, "AL Layout") || 1) === 3;
                     if (a.key === "layout" && isMaster) continue;                 // a master stays in Rows
                     if (a.key === "rowGap" && !getFx(g, "AL Row Gap")) continue;
+                    if (a.key === "alignH" || a.key === "alignV") {
+                        // alignment also picks which side of the box sits on the layer's position:
+                        // offset the box by exactly that much (AL Origin), so the group doesn't move
+                        var rr = g.sourceRectAtTime(t, false), W = rr.width, H = rr.height;
+                        var off = function (al, size) { al = Math.round(al); return al === 1 ? size / 2 : (al === 3 ? -size / 2 : 0); };
+                        var oldA = fxVal(g, LIVE[a.key]) || 2;
+                        ensureFx(g, "ADBE Point Control", "AL Origin");
+                        var og = fxVal(g, "AL Origin") || [0, 0];
+                        og = [og[0], og[1]];
+                        if (a.key === "alignH") og[0] += off(oldA, W) - off(a.value, W);
+                        else og[1] += off(oldA, H) - off(a.value, H);
+                        setFx(g, LIVE[a.key], a.value);
+                        setFx(g, "AL Origin", og);
+                        if (a.key === "alignH") syncTextJustification(c, g);
+                        continue;
+                    }
                     var before = canMove(g) ? boxCenter(g, t) : null;
                     setFx(g, LIVE[a.key], a.value);
-                    if (a.key === "alignH" || a.key === "layout") syncTextJustification(c, g);
+                    if (a.key === "layout") syncTextJustification(c, g);
                     keepPlace(g, t, before);
                 }
             } finally { app.endUndoGroup(); }
