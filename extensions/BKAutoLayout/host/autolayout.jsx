@@ -579,7 +579,21 @@
             setFx(L, "AL Item", startAt + i);
             ensureFx(L, "ADBE Point Control", "AL Nudge");
             setFx(L, "AL Nudge", [0, 0]);
-            if (!L.parent || L.parent.index !== bg.index) L.parent = bg;
+            if (!L.parent || L.parent.index !== bg.index) {
+                // keep the item's size on screen: parenting rescales it, and the item Scale expression
+                // then divides by the box's Scale again, so set Scale for the final result instead
+                var sp = L.transform.scale, keep = null, t0 = comp.time;
+                try { if (sp.numKeys === 0) keep = compScale(L, t0); } catch (eK) { keep = null; }
+                L.parent = bg;
+                if (keep) {
+                    try {
+                        var up = bg.parent ? compScale(bg.parent, t0) : [1, 1];
+                        var v = sp.value, nv = [keep[0] * 100 / (up[0] || 1), keep[1] * 100 / (up[1] || 1)];
+                        if (v.length > 2) nv.push(v[2]);
+                        sp.setValue(nv);
+                    } catch (eS) { }
+                }
+            }
             if (L.index > bg.index) L.moveBefore(bg); // items above the background
         }
     }
