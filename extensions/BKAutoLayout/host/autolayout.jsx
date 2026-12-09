@@ -1601,6 +1601,13 @@
                     try { if (cp.expression && cp.expression.indexOf(TAG) === 0) props.push(cp); } catch (eC) { }
                 }
             }
+            // layers that are only Auto Layout scaffolding (a master, or an invisible box with nothing else in it): deleted at the end
+            var scaffold = [];
+            for (i = 0; i < layers.length; i++) {
+                var Lq = layers[i], onlyBox = false;
+                try { var rq = Lq.property("ADBE Root Vectors Group"); onlyBox = rq.numProperties === 1 && rq.property(1).name === "AL Box"; } catch (eQ) { onlyBox = false; }
+                if (onlyBox && isContainer(Lq)) scaffold.push(Lq);   // a master, or a box with no visible fill
+            }
             var seenB = [];                                                                                                           // 0) where it all is on screen
             for (i = 0; i < layers.length; i++) { try { var b0 = compBounds(layers[i], t); seenB.push([(b0.l + b0.r) / 2, (b0.t + b0.b) / 2]); } catch (eB) { seenB.push(null); } }
             var vals = [];
@@ -1633,6 +1640,16 @@
                     var dx = seenB[i][0] - now[0], dy = seenB[i][1] - now[1];
                     if (Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05) nudgeLayerComp(layers[i], [dx, dy], t);
                 } catch (eF) { }
+            }
+            for (i = scaffold.length - 1; i >= 0; i--) {                                                                              // 5) delete the scaffolding
+                for (k = comp.numLayers; k >= 1; k--) { var ch = comp.layer(k); if (ch.parent === scaffold[i]) {   // children keep their place on screen
+                    try {
+                        var bA = compBounds(ch, t); ch.parent = null; var bB = compBounds(ch, t);
+                        var ddx = (bA.l + bA.r - bB.l - bB.r) / 2, ddy = (bA.t + bA.b - bB.t - bB.b) / 2;
+                        if (Math.abs(ddx) > 0.05 || Math.abs(ddy) > 0.05) nudgeLayerComp(ch, [ddx, ddy], t);
+                    } catch (eU) { }
+                } }
+                try { scaffold[i].remove(); } catch (eX) { }
             }
         } finally { app.endUndoGroup(); }
     }
@@ -1852,43 +1869,35 @@
     function alignKeepPlace(c, g, key, val, t) {
         var off = function (al, size) { al = Math.round(al); return al === 1 ? size / 2 : (al === 3 ? -size / 2 : 0); };
         var sz = boxSizeOf(g, t), W = sz[0], H = sz[1];
+        ensureFx(g, "ADBE Point Control", "AL Origin");
+        // where the box's centre is on screen, from the layer's live (evaluated) transform
+        var boxScreen = function () {
+            var A = g.transform.anchorPoint.valueAtTime(t, false), og = fxVal(g, "AL Origin") || [0, 0];
+            var h = Math.round(fxVal(g, "AL Align H") || 2), v = Math.round(fxVal(g, "AL Align V") || 2);
+            return toCompPt(g, [A[0] + og[0] + off(h, W), A[1] + og[1] + off(v, H)], t);
+        };
+        var before = boxScreen();
         var oH = Math.round(fxVal(g, "AL Align H") || 2), oV = Math.round(fxVal(g, "AL Align V") || 2);
         var nH = key === "alignH" ? Math.round(val) : oH, nV = key === "alignV" ? Math.round(val) : oV;
-        ensureFx(g, "ADBE Point Control", "AL Origin");
-        var og = fxVal(g, "AL Origin") || [0, 0];
-        // where the box's aligned point lands in the layer, after the change (box itself stays put)
-        var tgt = [og[0] + off(oH, W) - off(nH, W), og[1] + off(oV, H) - off(nV, H)];   // offset from the current anchor
-        var tr = g.transform, ap = tr.anchorPoint, pos = tr.position;
+        var og0 = fxVal(g, "AL Origin") || [0, 0];
+        var d = [og0[0] + off(oH, W) - off(nH, W), og0[1] + off(oV, H) - off(nV, H)];   // the aligned side, from the current anchor
+        var ap = g.transform.anchorPoint;
         var apFree = ap.numKeys === 0 && !(ap.expressionEnabled && ap.expression);
-        if (!apFree) {   // anchor is animated or driven: fall back to offsetting the box only
-            setFx(g, LIVE[key], val); setFx(g, "AL Origin", tgt);
-            if (key === "alignH") syncTextJustification(c, g);
-            return;
-        }
-        var A = ap.value, d = [tgt[0], tgt[1]];                 // anchor moves by d (layer units), AL Origin back to 0
-        var nA = A.slice(0); nA[0] += d[0]; nA[1] += d[1];
-        // the same move in the parent's space (scale + rotation), so the layer doesn't shift
-        var sc = tr.scale.value, rot = 0; try { rot = tr.rotation.value * Math.PI / 180; } catch (eR) { }
-        var dx = d[0] * sc[0] / 100, dy = d[1] * sc[1] / 100;
-        var px = dx * Math.cos(rot) - dy * Math.sin(rot), py = dx * Math.sin(rot) + dy * Math.cos(rot);
-        // placed by its master (nested) or following a previous group: that expression re-places it from its box.
-        // A plain group also carries the chain expression, but with no 'AL Previous' it just uses its own value.
-        var driven = !!(g.parent && isBg(g.parent)) || !!fxVal(g, "AL Previous");
         setFx(g, LIVE[key], val);
-        setFx(g, "AL Origin", [0, 0]);
-        ap.setValue(nA);
-        if (!driven) {   // a group placed by a master re-places itself from its box; anything else compensates here
-            var shift = function (prop, delta) {
-                if (prop.numKeys > 0) { for (var k = 1; k <= prop.numKeys; k++) { var kv = prop.keyValue(k); prop.setValueAtKey(k, typeof kv === "number" ? kv + delta[0] : addV(kv, delta)); } }
-                else { var v = prop.value; prop.setValue(typeof v === "number" ? v + delta[0] : addV(v, delta)); }
-            };
-            var addV = function (v, dl) { var o = v.slice(0); o[0] += dl[0]; o[1] += dl[1]; return o; };
-            try {
-                if (pos.dimensionsSeparated) { shift(tr.xPosition, [px]); shift(tr.yPosition, [py]); }
-                else shift(pos, [px, py]);
-            } catch (eS) { }
-        }
+        if (apFree) {                    // the anchor point moves onto the aligned side of the box
+            var A0 = ap.value, nA = A0.slice(0); nA[0] += d[0]; nA[1] += d[1];
+            setFx(g, "AL Origin", [0, 0]);
+            ap.setValue(nA);
+        } else setFx(g, "AL Origin", d);  // anchor is animated: offset the box inside the layer instead
         if (key === "alignH") syncTextJustification(c, g);
+        // a group inside a master is placed by the master; anything else: put the box back where it was
+        if (!(g.parent && isBg(g.parent))) {
+            for (var pass = 0; pass < 2; pass++) {
+                var now = boxScreen(), dl = [before[0] - now[0], before[1] - now[1]];
+                if (Math.abs(dl[0]) < 0.01 && Math.abs(dl[1]) < 0.01) break;
+                nudgeLayerComp(g, dl, t);
+            }
+        }
     }
 
     // a group's items in their layout order (AL Item number, then layer order)
